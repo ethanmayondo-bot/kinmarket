@@ -1,1 +1,9 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.matondo.kinmarket",
+        "sha256_cert_fingerprints": ["A0:8B:87:48:34:AE:A2:FD:53:DD:B9:49:25:4B:0B:C8:E2:64:3A:44:64:05:F5:EA:8C:40:83:A3:85:50:17:B0"]
+      }
+    }]
 
