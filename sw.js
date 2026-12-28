@@ -1,4 +1,4 @@
-const CACHE = 'kinmarket-v3';
+const CACHE = 'kinmarket-v4';
 
 self.addEventListener('install', () => self.skipWaiting());
 
@@ -25,4 +25,22 @@ self.addEventListener('fetch', (event) => {
       })
       .catch(() => caches.match(request).then((hit) => hit || Response.error()))
   );
+});
+
+/* Notifications reçues même application fermée */
+self.addEventListener('push', (event) => {
+  let data = {};
+  try { data = event.data.json(); } catch (e) { /* message sans contenu */ }
+  event.waitUntil(self.registration.showNotification(data.title || 'KinMarket', {
+    body: data.body || '', icon: 'icon-192.png', badge: 'icon-192.png', data: { url: data.url || './' }
+  }));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = new URL(event.notification.data.url, self.registration.scope).href;
+  event.waitUntil(self.clients.matchAll({ type: 'window' }).then((list) => {
+    const open = list.find((c) => c.url.startsWith(self.registration.scope));
+    return open ? open.navigate(url).then((c) => c && c.focus()) : self.clients.openWindow(url);
+  }));
 });
