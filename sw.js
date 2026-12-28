@@ -1,27 +1,36 @@
-const CACHE = 'kinmarket-v1';
+const CACHE = 'kinmarket-v2';
+const FICHIERS = ['./', './index.html', './manifest.json', './icon-192.png'];
 
-self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE)
+      .then((cache) => Promise.all(FICHIERS.map((f) => cache.add(f).catch(() => {}))))
+      .then(() => self.skipWaiting())
+  );
+});
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((noms) => Promise.all(noms.filter((n) => n !== CACHE).map((n) => caches.delete(n))))
       .then(() => self.clients.claim())
   );
 });
 
+// Internet d'abord, copie enregistrée si la connexion est coupée
 self.addEventListener('fetch', (event) => {
-  const request = event.request;
-  if (request.method !== 'GET' || request.url.includes('.supabase.co/rest/')) return;
+  const requete = event.request;
+  if (requete.method !== 'GET' || new URL(requete.url).origin !== location.origin) return;
   event.respondWith(
-    fetch(request)
-      .then((response) => {
-        if (response.ok || response.type === 'opaque') {
-          const copy = response.clone();
-          caches.open(CACHE).then((cache) => cache.put(request, copy));
+    fetch(requete)
+      .then((reponse) => {
+        if (reponse.ok) {
+          const copie = reponse.clone();
+          caches.open(CACHE).then((cache) => cache.put(requete, copie));
         }
-        return response;
+        return reponse;
       })
-      .catch(() => caches.match(request).then((hit) => hit || Response.error()))
+      .catch(() => caches.match(requete).then((r) => r ||
+        (requete.mode === 'navigate' ? caches.match('./index.html') : Response.error())))
   );
 });
