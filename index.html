@@ -87,6 +87,16 @@
     .btn-light { background:#f1f5f9; color:#0f172a; }
     .clamp2 { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
     i[data-lucide], svg.lucide { width:20px; height:20px; flex-shrink:0; }
+    .mb-0{margin-bottom:0}.justify-end{justify-content:flex-end}
+    .badge{display:inline-block;border-radius:9999px;padding:2px 10px;font-size:11px;font-weight:700}
+    .st-en_attente{background:#fef3c7;color:#92400e}.st-confirmee{background:#dbeafe;color:#1e40af}
+    .st-preparation{background:#ede9fe;color:#5b21b6}.st-livree{background:#d1fae5;color:#065f46}
+    .st-annulee{background:#fee2e2;color:#991b1b}
+    .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;text-align:center;font-size:10px;color:#64748b}
+    .steps span{border-top:4px solid #e2e8f0;padding-top:4px}.steps span.on{border-color:#047857;color:#047857;font-weight:700}
+    .check{display:flex;gap:8px;align-items:flex-start;font-size:14px}.check input{width:20px;height:20px;flex-shrink:0}
+    button:disabled{opacity:.6}
+    .text-left{text-align:left}
   </style>
 </head>
 <body class="text-slate-900">
@@ -95,7 +105,8 @@
     <div class="max-w-xl mx-auto px-4 pt-3 pb-3">
       <div class="flex items-center justify-between">
         <h1 class="text-xl font-extrabold flex items-center gap-2"><i data-lucide="store"></i> KinMarket <button data-action="assistant" aria-label="Ouvrir l'assistant" class="bg-white text-emerald-700 rounded-full px-3 py-1 text-sm font-bold">💬 IA</button></h1>
-        <span id="mode-label" class="text-xs bg-white/15 rounded-full px-3 py-1"></span>
+        <div class="flex items-center gap-2"><span id="mode-label" class="text-xs bg-white/15 rounded-full px-3 py-1"></span>
+          <button data-action="tab" data-tab="help" aria-label="Aide" class="bg-white/15 rounded-full w-8 h-8 font-bold">?</button></div>
       </div>
       <div id="search-bar" class="mt-3 relative">
         <input id="search" type="search" class="field text-slate-900" placeholder="Rechercher un article..." aria-label="Rechercher">
@@ -114,6 +125,15 @@
       </div>
       <select id="sort" class="field mb-2" aria-label="Trier"><option value="recent">Les plus récents</option><option value="asc">Prix : moins cher d'abord</option><option value="desc">Prix : plus cher d'abord</option></select>
       <select id="filter-commune" class="field" aria-label="Commune"></select>
+      <details class="card p-3 mt-2"><summary class="font-semibold text-sm">Plus de filtres</summary>
+        <div class="grid grid-cols-2 gap-2 mt-2">
+          <input id="f-min" type="number" inputmode="decimal" min="0" class="field" placeholder="Prix min ($)" aria-label="Prix minimum">
+          <input id="f-max" type="number" inputmode="decimal" min="0" class="field" placeholder="Prix max ($)" aria-label="Prix maximum">
+          <select id="f-condition" class="field col-span-2" aria-label="État"><option value="">Neuf et occasion</option><option>Neuf</option><option>Occasion</option></select>
+          <label class="check col-span-2"><input id="f-verified" type="checkbox"> Vendeurs vérifiés seulement</label>
+          <button data-action="km-reset-filters" class="btn btn-light col-span-2">Effacer les filtres</button>
+        </div>
+      </details>
       <div id="categories" class="flex gap-2 overflow-x-auto no-scrollbar py-3"></div>
       <div class="flex items-center justify-between mb-2 px-1">
         <p id="result-count" class="text-sm text-slate-500"></p>
@@ -173,6 +193,11 @@
       <div id="cart-content"></div>
     </section>
 
+    <section id="view-orders" class="view">
+      <h2 class="text-lg font-bold mb-3">Mes commandes</h2>
+      <div id="orders-content"></div>
+    </section>
+
     <section id="view-help" class="view space-y-3">
       <h2 class="text-lg font-bold">À propos et aide</h2>
       <div class="card p-4 text-sm space-y-2">
@@ -188,15 +213,16 @@
       </div>
       <div class="card p-4 text-sm space-y-1">
         <h3 class="font-bold text-base text-emerald-700">Vos données</h3>
-        <p>L'administrateur peut voir les informations de votre compte (nom, e-mail, WhatsApp, commune, dates d'inscription et de connexion). Quand vous contactez un vendeur ou passez commande, KinMarket enregistre aussi l'article et la date. L'administrateur peut les consulter pour la sécurité et le suivi des ventes.</p>
+        <p>L'administrateur peut voir les informations de votre compte (nom, e-mail, WhatsApp, commune, dates d'inscription et de connexion). Quand vous contactez un vendeur ou passez commande, KinMarket enregistre aussi l'article et la date. Une commande contient votre nom, votre téléphone et le lieu de remise, visibles par le vendeur et l'administrateur. L'administrateur peut les consulter pour la sécurité et le suivi des ventes.</p>
       </div>
       <div class="card p-4">
         <h3 class="font-bold flex items-center gap-2 text-emerald-700"><i data-lucide="shopping-bag"></i> Comment acheter</h3>
         <ol class="list-decimal pl-5 mt-2 space-y-1 text-sm">
           <li>Cherchez un article et filtrez par commune ou catégorie.</li>
-          <li>Ouvrez la fiche, puis ajoutez au panier ou discutez avec le vendeur.</li>
-          <li>Dans le panier, envoyez la commande sur WhatsApp à chaque vendeur.</li>
-          <li>Convenez du prix final, du lieu et de l'heure de remise.</li>
+          <li>Ouvrez la fiche, puis touchez « Commander » ou ajoutez au panier.</li>
+          <li>Choisissez retrait ou livraison et validez le bon de commande.</li>
+          <li>Suivez le statut dans l'onglet Commandes.</li>
+          <li>Payez à la remise, après vérification, puis confirmez la réception.</li>
         </ol>
       </div>
       <div class="card p-4">
@@ -220,6 +246,11 @@
           <li>Méfiez-vous des prix trop bas et de la pression pour payer vite.</li>
           <li>N'achetez pas d'article sans preuve d'origine crédible.</li>
         </ul>
+      </div>
+      <div class="card p-4 text-sm space-y-2">
+        <h3 class="font-bold text-base text-emerald-700">Protection des échanges</h3>
+        <p>Chaque commande a un numéro, un bon de commande et un historique. Elle n'est clôturée qu'après votre confirmation de réception. En cas de problème, ouvrez un litige depuis la commande : l'administrateur l'examine.</p>
+        <p class="text-slate-500">KinMarket n'encaisse pas l'argent et ne rembourse pas. Ne payez jamais avant d'avoir vu l'article.</p>
       </div>
       <div class="card p-4 text-sm">
         <p>KinMarket met en relation acheteurs et vendeurs. Le paiement et la livraison se règlent directement entre eux.</p>
@@ -246,7 +277,8 @@
         <i data-lucide="shopping-cart"></i>Panier
         <span id="cart-badge" class="hidden absolute top-1 right-1/4 bg-red-600 text-white text-[10px] font-bold rounded-full min-w-[18px] h-[18px] px-1 flex items-center justify-center"></span>
       </button>
-      <button data-action="tab" data-tab="help" class="nav-btn py-2 flex flex-col items-center text-xs gap-1"><i data-lucide="help-circle"></i>À propos</button>
+      <button data-action="tab" data-tab="orders" class="nav-btn py-2 flex flex-col items-center text-xs gap-1 relative"><i data-lucide="package"></i>Commandes
+        <span id="orders-badge" class="hidden absolute top-1 right-1/4 bg-red-600 text-white text-[10px] font-bold rounded-full min-w-[18px] h-[18px] px-1 flex items-center justify-center"></span></button>
       <button data-action="tab" data-tab="profile" class="nav-btn py-2 flex flex-col items-center text-xs gap-1"><i data-lucide="user"></i>Profil</button>
     </div>
   </nav>
@@ -272,7 +304,7 @@ const CONFIG = {
   VERIF_PRIX_USD: 5,              // prix du badge vendeur vérifié
   PUB_JOURS: 30,                  // durée d'une bannière publicitaire
   TABLE: 'articles',
-  COLONNES: 'id,created_at,title,description,price,currency,category,commune,condition,seller_name,whatsapp,image,visible,user_id,sold,featured_until,seller_avatar,photos,seller_verified',
+  COLONNES: 'id,created_at,title,description,price,currency,category,commune,condition,seller_name,whatsapp,image,visible,user_id,sold,featured_until,seller_avatar,photos,seller_verified,en_pause',
   BUCKET: 'photos'
 };
 
@@ -401,7 +433,7 @@ const SupabaseStore = {
   },
   fromRow(r) {
     return { id: r.id, title: r.title, price: Number(r.price), currency: r.currency, category: r.category, commune: r.commune,
-      condition: r.condition, description: r.description, sold: r.sold, userId: r.user_id, featuredUntil: r.featured_until, sellerAvatar: r.seller_avatar, photos: r.photos || [], verified: r.seller_verified, sellerName: r.seller_name, whatsapp: r.whatsapp, image: r.image, createdAt: r.created_at };
+      condition: r.condition, description: r.description, sold: r.sold, paused: r.en_pause, userId: r.user_id, featuredUntil: r.featured_until, sellerAvatar: r.seller_avatar, photos: r.photos || [], verified: r.seller_verified, sellerName: r.seller_name, whatsapp: r.whatsapp, image: r.image, createdAt: r.created_at };
   },
   async list() {
     const res = await fetch(this.base() + '/rest/v1/' + CONFIG.TABLE + '?select=' + CONFIG.COLONNES + '&order=created_at.desc&limit=200', { headers: this.headers() });
@@ -451,6 +483,7 @@ const state = {
   photos: [],
   editing: null,
   sort: 'recent',
+  condition: '', min: '', max: '', verified: false,
   favorites: readJSON('km_favoris', []),
   loading: true
 };
@@ -461,7 +494,11 @@ const simplify = (s) => String(s).toLowerCase().normalize('NFD').replace(/[\u030
 function filteredItems() {
   const q = simplify(state.query.trim());
   return state.items.filter((it) =>
-    !it.sold &&
+    !it.sold && !it.paused &&
+    (!state.condition || it.condition === state.condition) &&
+    (state.min === '' || toUSD(it.price, it.currency) >= Number(state.min)) &&
+    (state.max === '' || toUSD(it.price, it.currency) <= Number(state.max)) &&
+    (!state.verified || it.verified) &&
     (!state.commune || it.commune === state.commune) &&
     (state.category === 'Tout' || (state.category === 'Favoris' ? isFavorite(it.id) : it.category === state.category)) &&
     (!q || simplify(it.title + ' ' + it.description + ' ' + it.commune).includes(q))
@@ -551,8 +588,10 @@ function openDetails(id) {
         (it.sellerAvatar ? '<img src="' + esc(safeImage(it.sellerAvatar)) + '" alt="" class="w-10 h-10 rounded-full object-cover">' : '') +
         '<p>Vendeur : <strong>' + esc(it.sellerName) + '</strong><br><a href="tel:+' + esc(it.whatsapp) + '" class="font-bold text-emerald-700">📞 +' + esc(it.whatsapp) + '</a></p>' +
       '</div>' +
-      '<button data-action="add-cart" data-id="' + esc(it.id) + '" class="btn btn-main"><i data-lucide="shopping-cart"></i> Ajouter au panier</button>' +
-      '<button data-action="contact" data-id="' + esc(it.id) + '" class="btn btn-wa"><i data-lucide="message-circle"></i> Discuter directement</button>' +
+      (ONLINE && it.userId ? '<button data-action="km-shop" data-id="' + esc(it.userId) + '" class="btn btn-light">🏪 Voir la boutique du vendeur</button>' : '') +
+      (it.sold || it.paused ? '<p class="card p-3 text-center font-bold text-amber-600">Article indisponible</p>' : (ONLINE && it.userId ? '<button data-action="km-buy" data-id="' + esc(it.id) + '" class="btn btn-main">🛡️ Commander maintenant</button>' : '')) +
+      (it.sold || it.paused ? '' : '<button data-action="add-cart" data-id="' + esc(it.id) + '" class="btn btn-light"><i data-lucide="shopping-cart"></i> Ajouter au panier</button>') +
+      '<button data-action="contact" data-id="' + esc(it.id) + '" class="btn btn-wa"><i data-lucide="message-circle"></i> Discuter sur WhatsApp (option)</button>' +
       '<div class="grid grid-cols-2 gap-2">' +
         '<button data-action="share" data-id="' + esc(it.id) + '" class="btn btn-light text-sm">📤 Partager</button>' +
         '<a href="' + esc('https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(articleLink(it.id))) + '" target="_blank" rel="noopener" class="btn btn-light text-sm">Facebook</a>' +
@@ -712,7 +751,8 @@ function renderCart() {
           '</div>' +
         '</div>'
       ).join('') +
-      '<button data-action="order" data-id="' + esc(key) + '" class="btn btn-wa mt-2"><i data-lucide="message-circle"></i> Commander (' + fmtUSD(linesTotalUSD(lines)) + ')</button>' +
+      (ONLINE && lines[0].item.userId ? '<button data-action="km-checkout" data-id="' + esc(key) + '" class="btn btn-main mt-2">🛡️ Passer la commande (' + fmtUSD(linesTotalUSD(lines)) + ')</button>' : '') +
+      '<button data-action="order" data-id="' + esc(key) + '" class="btn btn-light text-sm mt-2"><i data-lucide="message-circle"></i> Envoyer sur WhatsApp (option)</button>' +
     '</div>'
   ).join('');
   box.innerHTML = form + groups +
@@ -833,22 +873,11 @@ function restoreSeller() {
 }
 
 /* ================= SIGNALEMENT ================= */
-async function reportItem(id) {
-  const motif = (prompt('Pourquoi signalez-vous cette annonce ?') || '').trim();
-  if (!motif) return;
-  if (motif.length < 3) return toast('Expliquez en quelques mots.');
-  try {
-    const res = await fetch(SupabaseStore.base() + '/rest/v1/signalements', {
-      method: 'POST',
-      headers: SupabaseStore.headers({ 'Content-Type': 'application/json', Prefer: 'return=minimal' }),
-      body: JSON.stringify({ article_id: id, motif: motif.slice(0, 200) })
-    });
-    if (!res.ok) throw new Error();
-    closeModal();
-    toast('Merci, signalement envoyé.');
-  } catch (e) {
-    toast('Signalement impossible. Réessayez.');
-  }
+function reportItem(id) {
+  openSheet('Signaler cette annonce',
+    '<form id="report-form" data-id="' + esc(id) + '" class="space-y-3">' +
+      '<textarea name="motif" class="field" rows="3" minlength="3" maxlength="200" required placeholder="Pourquoi signalez-vous cette annonce ?"></textarea>' +
+      '<button type="submit" class="btn btn-main">Envoyer le signalement</button></form>');
 }
 
 /* ================= COMPTES ================= */
@@ -997,6 +1026,7 @@ async function renderProfile() {
   box.innerHTML = '<div class="card p-4">Chargement...</div>';
   try {
     await Auth.loadProfile();
+    myShop = (await Auth.api('/rest/v1/boutiques?select=*&user_id=eq.' + Auth.session.user.id).catch(() => []))[0] || null;
     myItems = await Auth.api('/rest/v1/articles?select=' + CONFIG.COLONNES + '&order=created_at.desc&user_id=eq.' + Auth.session.user.id);
   } catch (e) {
     toast(e.message);
@@ -1016,6 +1046,8 @@ async function renderProfile() {
     (p.verifie ? '<p class="card p-3 mb-3 text-center font-bold text-emerald-700">✅ Vous êtes un vendeur vérifié</p>'
       : '<a href="' + esc(waLink(CONFIG.SUPPORT_WHATSAPP, 'Bonjour, je veux le badge Vendeur vérifié (' + fmtUSD(CONFIG.VERIF_PRIX_USD) + '). Mon e-mail : ' + email)) + '" target="_blank" rel="noopener" class="btn btn-light mb-3">✅ Devenir vendeur vérifié (' + fmtUSD(CONFIG.VERIF_PRIX_USD) + ')</a>') +
     (Auth.isAdmin ? '<button data-action="tab" data-tab="admin" class="btn btn-main mb-3">Espace admin</button>' : '') +
+    '<button data-action="tab" data-tab="orders" class="btn btn-light mb-3">📦 Mes commandes</button>' +
+    shopForm(p) +
     '<h3 class="font-bold mb-2">Mes annonces (' + myItems.length + ')</h3>' +
     (myItems.length ? myItems.map((a) => {
       const it = SupabaseStore.fromRow(a);
@@ -1025,12 +1057,13 @@ async function renderProfile() {
           '<div class="flex-1 min-w-0">' +
             '<p class="font-semibold truncate">' + esc(it.title) + '</p>' +
             '<p class="text-sm text-emerald-700 font-bold">' + priceMain(it) + '</p>' +
-            '<p class="text-xs text-slate-500">' + (!a.visible ? 'En attente de validation' : it.sold ? 'Vendu' : 'En ligne') + (isBoosted(it) ? ' · ⭐ En avant' : '') + '</p>' +
+            '<p class="text-xs text-slate-500">' + (!a.visible ? 'En attente de validation' : it.sold ? 'Vendu' : it.paused ? 'En pause' : 'En ligne') + (isBoosted(it) ? ' · ⭐ En avant' : '') + '</p>' +
           '</div>' +
         '</div>' +
         '<div class="grid grid-cols-2 gap-2">' +
           '<button data-action="mine-sold" data-id="' + esc(it.id) + '" class="btn btn-light text-sm py-btn">' + (it.sold ? 'Remettre en vente' : 'Marquer vendu') + '</button>' +
           '<button data-action="edit" data-id="' + esc(it.id) + '" class="btn btn-main text-sm py-btn">Modifier</button>' +
+          '<button data-action="mine-pause" data-id="' + esc(it.id) + '" class="btn btn-light text-sm py-btn">' + (it.paused ? '▶️ Réactiver' : '⏸️ Mettre en pause') + '</button>' +
           '<button data-action="mine-delete" data-id="' + esc(it.id) + '" class="btn btn-light text-sm py-btn !text-red-600">Supprimer</button>' +
         '</div>' +
         (a.visible && !it.sold && !isBoosted(it)
@@ -1073,6 +1106,8 @@ async function accountAction(action, id) {
   try {
     if (action === 'mine-sold') {
       await Auth.api('/rest/v1/articles?id=eq.' + encodeURIComponent(id), { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ sold: !item.sold }) });
+    } else if (action === 'mine-pause') {
+      await Auth.api('/rest/v1/articles?id=eq.' + encodeURIComponent(id), { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ en_pause: !item.en_pause }) });
     } else {
       if (!confirm('Supprimer cette annonce ?')) return;
       const rows = await Auth.api('/rest/v1/articles?id=eq.' + encodeURIComponent(id) + '&select=image', { method: 'DELETE' });
@@ -1222,7 +1257,9 @@ async function renderAdmin() {
     adminButton('view', 'tools', 'Outils', adminView === 'tools' ? 'btn-main' : 'btn-light') +
     adminButton('view', 'members', 'Membres', adminView === 'members' ? 'btn-main' : 'btn-light') +
     adminButton('view', 'activity', 'Activité', adminView === 'activity' ? 'btn-main' : 'btn-light') +
+    adminButton('view', 'disputes', 'Litiges', adminView === 'disputes' ? 'btn-main' : 'btn-light') +
   '</div>';
+  if (adminView === 'disputes') return renderDisputes(box, tabs);
   if (adminView === 'activity') {
     box.innerHTML = tabs + '<div class="card p-4">Chargement...</div>';
     try {
@@ -1374,18 +1411,6 @@ async function adminAction(action, data) {
     Store.list().then((items) => { state.items = items; renderGrid(); }).catch(() => {});
   }
 }
-
-document.addEventListener('submit', async (event) => {
-  if (event.target.id !== 'admin-login') return;
-  event.preventDefault();
-  const f = event.target.elements;
-  try {
-    await admin.login(f.email.value.trim(), f.password.value);
-    await renderAdmin();
-  } catch (e) {
-    toast(e.message);
-  }
-});
 
 /* ================= FAVORIS, PARTAGE, AVIS, PUBLICITÉS ================= */
 const isFavorite = (id) => state.favorites.includes(String(id));
@@ -1595,6 +1620,369 @@ async function handleEmailLink() {
   }
 }
 
+/* ================= COMMANDES, BOUTIQUES, LITIGES ================= */
+const STATUTS = { en_attente: 'En attente', confirmee: 'Confirmée', preparation: 'En préparation / Livraison', livree: 'Livrée', annulee: 'Annulée' };
+const EVENEMENTS = Object.assign({ recue: 'Réception confirmée par l\'acheteur', litige: 'Litige ouvert', litige_en_cours: 'Litige en cours d\'examen', litige_resolu: 'Litige résolu', litige_rejete: 'Litige rejeté', litige_ouvert: 'Litige rouvert' }, STATUTS);
+const LITIGE_STATUTS = { ouvert: 'Ouvert', en_cours: 'En cours', resolu: 'Résolu', rejete: 'Rejeté' };
+const ORDER_SELECT = '/rest/v1/commandes?select=*,commande_lignes(*),commande_historique(*),litiges(*),evaluations(note,commentaire)';
+
+let orderSide = 'achats';
+let myShop = null;
+
+const rpc = (name, body) => Auth.api('/rest/v1/rpc/' + name, { method: 'POST', body: JSON.stringify(body) });
+const myId = () => Auth.session && Auth.session.user.id;
+const statusBadge = (o) => '<span class="badge st-' + esc(o.statut) + '">' + esc(o.recue_le ? 'Livrée et clôturée' : STATUTS[o.statut]) + '</span>';
+const dateFr = (d) => new Date(d).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' });
+const orderTotal = (o) => Number(o.sous_total_usd) + Number(o.frais_usd || 0);
+const feeLabel = (fee) => fee == null ? 'À convenir' : fmtUSD(Number(fee));
+const row = (label, value, bold) => '<p class="flex justify-between gap-2' + (bold ? ' font-bold' : '') + '"><span>' + esc(label) + '</span><span class="text-right">' + esc(value) + '</span></p>';
+
+function openSheet(title, html) {
+  $('#modal-body').innerHTML = '<div class="p-4 space-y-3"><div class="flex items-center justify-between"><h2 class="text-lg font-bold">' + esc(title) +
+    '</h2><button data-action="close" aria-label="Fermer" class="w-10 h-10 text-xl">✕</button></div>' + html + '</div>';
+  if ($('#modal').classList.contains('hidden')) history.pushState({ modal: true }, '');
+  $('#modal').classList.remove('hidden');
+  $('#modal-body').scrollTop = 0;
+  document.body.style.overflow = 'hidden';
+  icons();
+}
+
+/* ---------- Validation d'une commande ---------- */
+let draft = null;
+
+async function openCheckout(lines, fromCart) {
+  if (needLogin()) return;
+  /* Prix et disponibilité à jour */
+  const fresh = lines.map((l) => ({ item: state.items.find((a) => String(a.id) === String(l.item.id)), qty: l.qty }));
+  if (fresh.some((l) => !l.item || l.item.sold || l.item.paused)) return toast('Un article n\'est plus disponible. Retirez-le du panier.');
+  const seller = fresh[0].item.userId;
+  if (seller === myId()) return toast('C\'est votre propre article.');
+  openSheet('Valider la commande', '<p>Chargement...</p>');
+  let shop = null;
+  try { shop = (await rpc('boutique_publique', { p_vendeur: seller })).boutique; }
+  catch (e) { closeModal(); return toast(e.message); }
+  draft = { lines: fresh, shop, fromCart, subtotal: linesTotalUSD(fresh) };
+  const buyer = readJSON('km_buyer', {});
+  const profile = Auth.profile || {};
+  const phone = buyer.phone || (profile.whatsapp ? '+' + profile.whatsapp : '');
+  const commune = buyer.commune || profile.commune || '';
+  const delivers = !shop || shop.propose_livraison;
+  openSheet('Valider la commande',
+    '<div class="card p-3 space-y-1 text-sm"><p class="font-bold">Vendeur : ' + esc(shop ? shop.nom : fresh[0].item.sellerName) + '</p>' +
+      fresh.map((l) => row(l.item.title + ' × ' + l.qty, priceMain({ price: l.item.price * l.qty, currency: l.item.currency }))).join('') +
+      (shop && shop.livraison ? '<p class="text-xs text-slate-500">Livraison : ' + esc(shop.livraison) + '</p>' : '') +
+      (shop && shop.retour ? '<p class="text-xs text-slate-500">Retours : ' + esc(shop.retour) + '</p>' : '') +
+    '</div>' +
+    '<form id="order-form" class="space-y-3">' +
+      '<select name="mode" class="field" aria-label="Mode de remise"><option value="retrait">Retrait / rendez-vous (gratuit)</option>' +
+        (delivers ? '<option value="livraison">Livraison (' + esc(feeLabel(shop && shop.frais_usd)) + ')</option>' : '') + '</select>' +
+      '<input name="nom" class="field" placeholder="Votre nom" minlength="2" maxlength="50" required value="' + esc(buyer.name || profile.nom || '') + '">' +
+      '<input name="telephone" type="tel" class="field" placeholder="Votre téléphone" required value="' + esc(phone) + '">' +
+      '<select name="commune" class="field" required><option value="">Commune de remise</option>' + COMMUNES.map((c) => '<option' + (c === commune ? ' selected' : '') + '>' + esc(c) + '</option>').join('') + '</select>' +
+      '<input name="repere" class="field" maxlength="200" placeholder="Avenue, repère ou lieu de rendez-vous">' +
+      '<textarea name="note" class="field" rows="2" maxlength="300" placeholder="Message au vendeur (facultatif)"></textarea>' +
+      '<div id="order-total" class="card p-3 space-y-1"></div>' +
+      '<p class="text-xs text-slate-500">Paiement à la remise, directement au vendeur, après avoir vérifié l\'article.</p>' +
+      '<label class="check"><input type="checkbox" required> Je ne paierai pas avant d\'avoir vu l\'article.</label>' +
+      '<button type="submit" class="btn btn-main">Confirmer la commande</button>' +
+    '</form>');
+  updateOrderTotal();
+  $('#order-form').addEventListener('change', updateOrderTotal);
+}
+
+function updateOrderTotal() {
+  const delivery = $('#order-form').elements.mode.value === 'livraison';
+  const fee = delivery ? (draft.shop ? draft.shop.frais_usd : null) : 0;
+  const total = draft.subtotal + Number(fee || 0);
+  $('#order-total').innerHTML = row('Sous-total', fmtUSD(draft.subtotal)) + row('Livraison', feeLabel(fee)) +
+    row(fee == null ? 'Total hors livraison' : 'Total', fmtUSD(total), true) +
+    '<p class="text-right text-sm text-slate-500">≈ ' + fmtCDF(total * CONFIG.TAUX_CDF) + '</p>';
+}
+
+async function submitOrder(f) {
+  const phone = normalizePhone(f.telephone.value);
+  if (!phone) throw new Error('Numéro invalide. Ex : 0812345678');
+  const id = await rpc('creer_commande', {
+    p_lignes: draft.lines.map((l) => ({ id: l.item.id, qte: l.qty })), p_mode: f.mode.value, p_commune: f.commune.value,
+    p_repere: f.repere.value.trim(), p_telephone: phone, p_nom: f.nom.value.trim(), p_note: f.note.value.trim(), p_sous_total: draft.subtotal
+  });
+  writeJSON('km_buyer', { name: f.nom.value.trim(), commune: f.commune.value, phone: '+' + phone });
+  if (draft.fromCart) {
+    const ordered = draft.lines.map((l) => String(l.item.id));
+    state.cart = state.cart.filter((l) => !ordered.includes(String(l.item.id)));
+    saveCart();
+    if (state.tab === 'cart') renderCart();
+  }
+  orderSide = 'achats';
+  toast('Commande envoyée au vendeur');
+  showTab('orders');
+  await openOrder(id);
+}
+
+/* ---------- Liste et détail ---------- */
+async function renderOrders() {
+  const box = $('#orders-content');
+  if (!ONLINE) { box.innerHTML = '<div class="card p-4 text-sm">Les commandes nécessitent Supabase.</div>'; return; }
+  if (!Auth.session) {
+    box.innerHTML = '<div class="card p-4 space-y-3"><p>Connectez-vous pour voir vos commandes.</p><button data-action="tab" data-tab="profile" class="btn btn-main">Se connecter</button></div>';
+    return;
+  }
+  const sides = '<div class="grid grid-cols-2 gap-2 mb-3">' +
+    [['achats', 'Mes achats'], ['ventes', 'Commandes reçues']].map(([key, label]) =>
+      '<button data-action="km-side" data-value="' + key + '" class="btn py-btn text-sm ' + (orderSide === key ? 'btn-main' : 'btn-light') + '">' + label + '</button>').join('') + '</div>';
+  box.innerHTML = sides + '<div class="card p-4 animate-pulse">Chargement...</div>';
+  const side = orderSide;
+  try {
+    const list = await Auth.api(ORDER_SELECT + '&' + (side === 'achats' ? 'acheteur_id' : 'vendeur_id') + '=eq.' + myId() + '&order=cree_le.desc&limit=100');
+    if (side !== orderSide) return;
+    box.innerHTML = sides + (list.length ? list.map((o) =>
+      '<button data-action="km-order" data-id="' + esc(o.id) + '" class="card p-3 mb-3 w-full block text-left space-y-1">' +
+        '<span class="flex justify-between items-center"><strong>' + esc(o.numero) + '</strong>' + statusBadge(o) + '</span>' +
+        '<span class="block text-sm truncate">' + esc(o.commande_lignes.map((l) => l.titre + ' × ' + l.quantite).join(', ')) + '</span>' +
+        '<span class="flex justify-between text-sm"><span class="text-slate-500">' + esc(side === 'achats' ? o.vendeur_nom : o.acheteur_nom) + '</span><strong>' + fmtUSD(orderTotal(o)) + '</strong></span>' +
+        '<span class="block text-xs text-slate-500">' + esc(dateFr(o.cree_le)) + '</span>' +
+      '</button>').join('') : '<div class="card p-8 text-center text-slate-500">Aucune commande pour le moment.</div>') +
+      '<button data-action="km-refresh" class="btn btn-light">Actualiser</button>';
+  } catch (e) {
+    box.innerHTML = sides + '<div class="card p-4 space-y-2"><p>' + esc(e.message) + '</p><button data-action="km-refresh" class="btn btn-main">Réessayer</button></div>';
+  }
+  refreshOrdersBadge();
+}
+
+async function openOrder(id) {
+  openSheet('Commande', '<p>Chargement...</p>');
+  try {
+    const o = (await Auth.api(ORDER_SELECT + '&id=eq.' + encodeURIComponent(id)))[0];
+    if (!o) throw new Error('Commande introuvable.');
+    const buyer = o.acheteur_id === myId();
+    const seller = o.vendeur_id === myId();
+    const steps = ['en_attente', 'confirmee', 'preparation', 'livree'];
+    const at = steps.indexOf(o.statut);
+    const button = (action, label, style, value) => '<button data-action="km-' + action + '" data-id="' + esc(o.id) + '" data-value="' + esc(value || '') + '" class="btn ' + (style || 'btn-main') + '">' + label + '</button>';
+    const openDispute = o.litiges.some((l) => l.statut === 'ouvert' || l.statut === 'en_cours');
+    let actions = '';
+    if (seller && !o.recue_le) {
+      if (o.statut === 'en_attente') {
+        actions += (o.frais_usd == null ? '<input id="seller-fee" type="number" inputmode="decimal" min="0" max="1000" class="field" placeholder="Frais de livraison en $">' : '') +
+          button('status', 'Confirmer la commande', 'btn-main', 'confirmee');
+      }
+      if (o.statut === 'confirmee') actions += button('status', 'Préparer / mettre en livraison', 'btn-main', 'preparation');
+      if (o.statut === 'preparation') actions += button('status', 'Marquer comme livrée', 'btn-main', 'livree');
+      if (at >= 0 && at < 3) actions += button('cancel', 'Annuler la commande', 'btn-light !text-red-600');
+    }
+    if (buyer && !o.recue_le) {
+      if (o.statut === 'preparation' || o.statut === 'livree') actions += button('received', '✅ J\'ai reçu et vérifié l\'article');
+      if (o.statut === 'en_attente' || o.statut === 'confirmee') actions += button('cancel', 'Annuler la commande', 'btn-light !text-red-600');
+    }
+    const review = o.evaluations && (Array.isArray(o.evaluations) ? o.evaluations[0] : o.evaluations);
+    const phone = seller ? o.telephone : '';
+    openSheet('Commande ' + o.numero,
+      '<div class="flex justify-between items-center">' + statusBadge(o) + '<span class="text-xs text-slate-500">' + esc(dateFr(o.cree_le)) + '</span></div>' +
+      (at >= 0 ? '<div class="steps">' + ['En attente', 'Confirmée', 'Préparation', 'Livrée'].map((t, i) => '<span class="' + (i <= at ? 'on' : '') + '">' + t + '</span>').join('') + '</div>' : '') +
+      (o.motif_annulation ? '<p class="text-sm text-red-600">Motif : ' + esc(o.motif_annulation) + '</p>' : '') +
+      '<div class="card p-3 space-y-1 text-sm"><p class="font-bold">Bon de commande</p>' +
+        row('Acheteur', o.acheteur_nom) + row('Vendeur', o.vendeur_nom) +
+        o.commande_lignes.map((l) => row(l.titre + ' × ' + l.quantite, priceMain({ price: Number(l.prix) * l.quantite, currency: l.devise }))).join('') +
+        row('Livraison', feeLabel(o.frais_usd)) + row('Total', fmtUSD(orderTotal(o)) + ' (≈ ' + fmtCDF(orderTotal(o) * o.taux_cdf) + ')', true) +
+        row('Remise', (o.mode_remise === 'livraison' ? 'Livraison' : 'Retrait') + ' · ' + o.commune) +
+        (o.repere ? row('Repère', o.repere) : '') + (o.note ? row('Message', o.note) : '') + row('Paiement', 'À la remise') +
+      '</div>' +
+      (phone ? '<a href="tel:+' + esc(phone) + '" class="btn btn-light">📞 Appeler l\'acheteur</a>' +
+        '<a href="' + esc(waLink(phone, 'Bonjour, au sujet de votre commande KinMarket ' + o.numero + '.')) + '" target="_blank" rel="noopener" class="btn btn-light">WhatsApp (option)</a>' : '') +
+      (buyer && o.vendeur_id ? '<button data-action="km-shop" data-id="' + esc(o.vendeur_id) + '" class="btn btn-light">🏪 Voir la boutique</button>' : '') +
+      actions +
+      (buyer && o.recue_le && !review ? '<form id="rating-form" data-id="' + esc(o.id) + '" class="card p-3 space-y-2"><p class="font-bold">Évaluez le vendeur</p>' +
+        '<select name="note" class="field" required><option value="">Votre note</option>' + [5, 4, 3, 2, 1].map((n) => '<option value="' + n + '">' + '⭐'.repeat(n) + '</option>').join('') + '</select>' +
+        '<input name="texte" class="field" maxlength="300" placeholder="Commentaire (facultatif)"><button type="submit" class="btn btn-main">Publier mon avis</button></form>' : '') +
+      (review ? '<p class="text-sm">Avis donné : ' + '⭐'.repeat(review.note) + ' ' + esc(review.commentaire) + '</p>' : '') +
+      o.litiges.map((l) => '<div class="card p-3 text-sm border-l-4 border-amber-500"><p class="font-bold">Litige : ' + esc(l.motif) + ' · ' + esc(LITIGE_STATUTS[l.statut]) + '</p><p>' + esc(l.description) + '</p>' +
+        (l.reponse ? '<p class="mt-2"><strong>KinMarket :</strong> ' + esc(l.reponse) + '</p>' : '') + '</div>').join('') +
+      ((buyer || seller) && !openDispute ? button('dispute', '⚠️ Signaler un problème / Litige', 'btn-light') : '') +
+      '<div class="text-xs text-slate-500 space-y-1"><p class="font-bold">Historique</p>' +
+        o.commande_historique.slice().sort((a, b) => a.id - b.id).map((h) => '<p>' + esc(dateFr(h.cree_le)) + ' · ' + esc(EVENEMENTS[h.evenement] || h.evenement) + '</p>').join('') + '</div>');
+  } catch (e) {
+    openSheet('Commande', '<p>' + esc(e.message) + '</p>');
+  }
+}
+
+async function refreshOrdersBadge() {
+  const badge = $('#orders-badge');
+  let count = 0;
+  if (ONLINE && Auth.session) {
+    try {
+      const me = myId();
+      /* Vendeur : à confirmer. Acheteur : livraison à valider. */
+      const rows = await Auth.api('/rest/v1/commandes?select=id&recue_le=is.null&or=(and(vendeur_id.eq.' + me + ',statut.eq.en_attente),and(acheteur_id.eq.' + me + ',statut.eq.livree))');
+      count = rows.length;
+    } catch (e) { /* hors connexion ou script SQL non exécuté */ }
+  }
+  badge.textContent = count > 99 ? '99+' : count;
+  badge.classList.toggle('hidden', !count);
+}
+
+/* ---------- Boutique ---------- */
+function shopForm(p) {
+  const s = myShop || { nom: '', commune: p.commune, description: '', propose_livraison: false, frais_usd: null, livraison: '', retour: '' };
+  return '<details class="card p-4 mb-3"><summary class="font-bold">🏪 Ma boutique</summary>' +
+    '<form id="shop-form" class="space-y-3 mt-3">' +
+      '<input name="nom" class="field" placeholder="Nom de la boutique" minlength="2" maxlength="60" required value="' + esc(s.nom) + '">' +
+      '<select name="commune" class="field" required><option value="">Commune</option>' + COMMUNES.map((c) => '<option' + (c === s.commune ? ' selected' : '') + '>' + esc(c) + '</option>').join('') + '</select>' +
+      '<textarea name="description" class="field" rows="2" maxlength="500" placeholder="Présentation">' + esc(s.description) + '</textarea>' +
+      '<label class="check"><input name="propose" type="checkbox"' + (s.propose_livraison ? ' checked' : '') + '> Je propose la livraison</label>' +
+      '<input name="frais" type="number" inputmode="decimal" min="0" max="1000" step="0.5" class="field" placeholder="Frais de livraison en $ (vide = à convenir)" value="' + esc(s.frais_usd) + '">' +
+      '<textarea name="livraison" class="field" rows="2" maxlength="500" placeholder="Politique de livraison (zones, délais)">' + esc(s.livraison) + '</textarea>' +
+      '<textarea name="retour" class="field" rows="2" maxlength="500" placeholder="Politique de retour ou d\'échange">' + esc(s.retour) + '</textarea>' +
+      '<button type="submit" class="btn btn-main">Enregistrer la boutique</button>' +
+    '</form></details>';
+}
+
+async function openShop(userId) {
+  openSheet('Boutique', '<p>Chargement...</p>');
+  try {
+    const data = await rpc_public('boutique_publique', { p_vendeur: userId });
+    const shop = data.boutique;
+    const items = state.items.filter((i) => i.userId === userId && !i.sold && !i.paused);
+    const since = data.membre_depuis ? new Date(data.membre_depuis).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }) : '';
+    const stat = (value, label) => '<div class="card p-2 text-center"><p class="font-bold">' + esc(value) + '</p><p class="text-[11px] text-slate-500">' + label + '</p></div>';
+    openSheet(shop ? shop.nom : (items[0] ? items[0].sellerName : 'Boutique'),
+      (data.verifie ? '<p class="font-bold text-emerald-700">✅ Vendeur vérifié</p>' : '<p class="text-sm text-slate-500">Vendeur non vérifié</p>') +
+      '<p class="text-sm">' + (shop && shop.commune ? '📍 ' + esc(shop.commune) + ' · ' : '') + (since ? 'Membre depuis ' + esc(since) : '') + '</p>' +
+      (shop && shop.description ? '<p class="text-sm whitespace-pre-line">' + esc(shop.description) + '</p>' : '') +
+      '<div class="grid grid-cols-4 gap-2">' + stat(items.length, 'articles') + stat(data.ventes, 'ventes') + stat(data.note ? data.note + '/5' : '—', data.nb_avis + ' avis') + stat(data.litiges, 'litiges ouverts') + '</div>' +
+      '<div class="card p-3 text-sm space-y-1"><p><strong>Livraison :</strong> ' + esc(shop ? (shop.propose_livraison ? (shop.livraison || 'Proposée') + ' (' + feeLabel(shop.frais_usd) + ')' : 'Retrait uniquement') : 'À convenir') + '</p>' +
+        '<p><strong>Retours :</strong> ' + esc((shop && shop.retour) || 'Non précisé') + '</p></div>' +
+      '<h3 class="font-bold">Avis après achat</h3>' +
+      (data.avis.length ? data.avis.map((r) => '<p class="text-sm">' + '⭐'.repeat(r.note) + ' <strong>' + esc(r.auteur_nom) + '</strong> ' + esc(r.commentaire) + '</p>').join('') : '<p class="text-sm text-slate-500">Pas encore d\'avis.</p>') +
+      '<h3 class="font-bold">Articles</h3>' +
+      items.map((i) => '<button data-action="details" data-id="' + esc(i.id) + '" class="card p-2 w-full flex gap-3 items-center"><img src="' + esc(safeImage(i.image)) + '" alt="" class="w-16 h-16 rounded-xl object-cover"><span class="min-w-0"><span class="block truncate font-semibold text-sm">' + esc(i.title) + '</span><span class="block text-emerald-700 font-bold">' + priceMain(i) + '</span></span></button>').join(''));
+  } catch (e) {
+    openSheet('Boutique', '<p>' + esc(e.message) + '</p>');
+  }
+}
+
+/* Fonction consultable sans compte */
+async function rpc_public(name, body) {
+  const res = await fetch(SupabaseStore.base() + '/rest/v1/rpc/' + name, {
+    method: 'POST', headers: SupabaseStore.headers({ 'Content-Type': 'application/json' }), body: JSON.stringify(body)
+  });
+  if (!res.ok) throw new Error('Boutique indisponible (' + res.status + ')');
+  return res.json();
+}
+
+/* ---------- Litiges (administrateur) ---------- */
+async function renderDisputes(box, tabs) {
+  box.innerHTML = tabs + '<div class="card p-4">Chargement...</div>';
+  try {
+    const list = await Auth.api('/rest/v1/litiges?select=*,commandes(numero,acheteur_nom,vendeur_nom,statut)&order=cree_le.desc&limit=100');
+    box.innerHTML = tabs + (list.length ? list.map((l) =>
+      '<form id="dispute-admin-form" data-id="' + esc(l.id) + '" class="card p-3 mb-3 space-y-2 text-sm">' +
+        '<p class="font-bold">' + esc(l.commandes.numero) + ' · ' + esc(l.motif) + '</p>' +
+        '<p>' + esc(l.commandes.acheteur_nom) + ' (acheteur) / ' + esc(l.commandes.vendeur_nom) + ' (vendeur)</p>' +
+        '<p>' + esc(l.description) + '</p>' +
+        '<button type="button" data-action="km-order" data-id="' + esc(l.commande_id) + '" class="btn btn-light py-btn">Voir la commande</button>' +
+        '<select name="statut" class="field">' + Object.entries(LITIGE_STATUTS).map(([k, v]) => '<option value="' + k + '"' + (k === l.statut ? ' selected' : '') + '>' + v + '</option>').join('') + '</select>' +
+        '<textarea name="reponse" class="field" rows="2" maxlength="500" placeholder="Réponse aux deux parties">' + esc(l.reponse) + '</textarea>' +
+        '<button type="submit" class="btn btn-main">Enregistrer</button></form>').join('') : '<div class="card p-4 text-sm">Aucun litige.</div>');
+  } catch (e) {
+    box.innerHTML = tabs + '<div class="card p-4 text-sm">' + esc(e.message) + '</div>';
+  }
+}
+
+/* ---------- Actions ---------- */
+async function changeStatus(id, statut, motif, fee) {
+  await rpc('changer_statut', { p_commande: id, p_statut: statut, p_motif: motif || '', p_frais: fee == null ? null : fee });
+  renderOrders();
+  await openOrder(id);
+}
+
+async function kmAction(action, data) {
+  const { id, value } = data;
+  try {
+    if (action === 'km-side') { orderSide = value; await renderOrders(); }
+    else if (action === 'km-refresh') await renderOrders();
+    else if (action === 'km-order') await openOrder(id);
+    else if (action === 'km-shop') await openShop(id);
+    else if (action === 'km-buy') {
+      const item = state.items.find((a) => String(a.id) === String(id));
+      if (item) await openCheckout([{ item, qty: 1 }], false);
+    } else if (action === 'km-checkout') {
+      const group = cartGroups().find((g) => g[0] === id);
+      if (group) await openCheckout(group[1], true);
+    } else if (action === 'km-status') {
+      const input = $('#seller-fee');
+      await changeStatus(id, value, '', input && input.value !== '' ? Number(input.value) : null);
+    } else if (action === 'km-received') {
+      if (!confirm('Confirmer la réception ? La commande sera clôturée.')) return;
+      await rpc('confirmer_reception', { p_commande: id });
+      renderOrders();
+      await openOrder(id);
+    } else if (action === 'km-cancel') {
+      openSheet('Annuler la commande', '<form id="cancel-form" data-id="' + esc(id) + '" class="space-y-3"><textarea name="motif" class="field" rows="3" minlength="3" maxlength="200" required placeholder="Motif de l\'annulation"></textarea><button type="submit" class="btn btn-main">Annuler la commande</button></form>');
+    } else if (action === 'km-dispute') {
+      openSheet('Signaler un problème', '<form id="dispute-form" data-id="' + esc(id) + '" class="space-y-3">' +
+        '<select name="motif" class="field" required><option value="">Type de problème</option>' + ['Article non reçu', 'Article non conforme', 'Article défectueux', 'Problème de paiement', 'Acheteur absent', 'Autre'].map((m) => '<option>' + m + '</option>').join('') + '</select>' +
+        '<textarea name="description" class="field" rows="4" minlength="10" maxlength="1000" required placeholder="Expliquez ce qui s\'est passé"></textarea>' +
+        '<button type="submit" class="btn btn-main">Envoyer à KinMarket</button></form>');
+    } else if (action === 'km-reset-filters') {
+      Object.assign(state, { condition: '', min: '', max: '', verified: false, commune: '', category: 'Tout', query: '' });
+      ['#f-min', '#f-max', '#f-condition', '#filter-commune', '#search'].forEach((s) => { $(s).value = ''; });
+      $('#f-verified').checked = false;
+      renderCategories();
+      renderGrid();
+    }
+  } catch (e) {
+    toast(e.message);
+  }
+}
+
+const KM_FORMS = ['order-form', 'rating-form', 'cancel-form', 'dispute-form', 'dispute-admin-form', 'shop-form', 'report-form'];
+document.addEventListener('submit', async (event) => {
+  const form = event.target;
+  if (!KM_FORMS.includes(form.id)) return;
+  event.preventDefault();
+  const f = form.elements;
+  const id = form.dataset.id;
+  const button = form.querySelector('[type=submit]');
+  button.disabled = true;
+  try {
+    if (form.id === 'order-form') await submitOrder(f);
+    else if (form.id === 'rating-form') {
+      await rpc('evaluer', { p_commande: id, p_note: Number(f.note.value), p_texte: f.texte.value.trim() });
+      toast('Merci pour votre avis');
+      await openOrder(id);
+    } else if (form.id === 'cancel-form') await changeStatus(id, 'annulee', f.motif.value.trim());
+    else if (form.id === 'dispute-form') {
+      await rpc('ouvrir_litige', { p_commande: id, p_motif: f.motif.value, p_description: f.description.value.trim() });
+      toast('Litige enregistré');
+      await openOrder(id);
+    } else if (form.id === 'dispute-admin-form') {
+      await rpc('traiter_litige', { p_litige: id, p_statut: f.statut.value, p_reponse: f.reponse.value.trim() });
+      toast('Litige mis à jour');
+    } else if (form.id === 'shop-form') {
+      const shop = { user_id: myId(), nom: f.nom.value.trim(), commune: f.commune.value, description: f.description.value.trim(),
+        propose_livraison: f.propose.checked, frais_usd: f.frais.value === '' ? null : Number(f.frais.value),
+        livraison: f.livraison.value.trim(), retour: f.retour.value.trim() };
+      await Auth.api('/rest/v1/boutiques?on_conflict=user_id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(shop) });
+      myShop = shop;
+      toast('Boutique enregistrée');
+    } else {
+      const motif = f.motif.value.trim();
+      if (motif.length < 3) throw new Error('Expliquez en quelques mots.');
+      const res = await fetch(SupabaseStore.base() + '/rest/v1/signalements', {
+        method: 'POST', headers: SupabaseStore.headers({ 'Content-Type': 'application/json', Prefer: 'return=minimal' }),
+        body: JSON.stringify({ article_id: id, motif })
+      });
+      if (!res.ok) throw new Error('Signalement impossible. Réessayez.');
+      closeModal();
+      toast('Merci, signalement envoyé.');
+    }
+  } catch (e) {
+    toast(e.message);
+  } finally {
+    button.disabled = false;
+  }
+});
+
 /* ================= NAVIGATION ET ÉVÉNEMENTS ================= */
 function showTab(tab) {
   state.tab = tab;
@@ -1609,6 +1997,7 @@ function showTab(tab) {
   if (tab === 'cart') renderCart();
   if (tab === 'admin') renderAdmin();
   if (tab === 'profile') renderProfile();
+  if (tab === 'orders') renderOrders();
   if (tab !== 'sell' && state.editing) resetSellForm();
   if (tab === 'sell') { updateSellAccess(); if (!state.editing) prefillSeller(); }
   window.scrollTo(0, 0);
@@ -1634,8 +2023,9 @@ document.addEventListener('click', async (event) => {
   else if (action === 'share') shareArticle(id);
   else if (action === 'edit') startEdit(id);
   else if (action === 'cancel-edit') { resetSellForm(); showTab('profile'); }
-  else if (['auth-switch', 'auth-forgot', 'auth-back', 'profile-reload', 'logout', 'mine-sold', 'mine-delete'].includes(action)) accountAction(action, id);
+  else if (['auth-switch', 'auth-forgot', 'auth-back', 'profile-reload', 'logout', 'mine-sold', 'mine-pause', 'mine-delete'].includes(action)) accountAction(action, id);
   else if (action.startsWith('admin-')) adminAction(action, el.dataset);
+  else if (action.startsWith('km-')) kmAction(action, el.dataset);
   else if (action === 'clear-cart') {
     if (confirm('Vider le panier ?')) { state.cart = []; saveCart(); renderCart(); }
   } else if (action === 'delete') {
@@ -1683,6 +2073,9 @@ function init() {
   $('#photo-file').addEventListener('change', onPhotoChange);
   $('#cart-content').addEventListener('input', saveBuyer);
 
+  const filter = (sel, key, prop) => $(sel).addEventListener('input', (e) => { state[key] = e.target[prop || 'value']; renderGrid(); });
+  filter('#f-min', 'min'); filter('#f-max', 'max'); filter('#f-condition', 'condition'); filter('#f-verified', 'verified', 'checked');
+
   renderCategories();
   updateBadge();
   restoreSeller();
@@ -1696,6 +2089,8 @@ function init() {
   setupPWA();
   if (ONLINE) handleEmailLink().then(noterVisite);
   updateSellAccess();
+  refreshOrdersBadge();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshOrdersBadge(); });
   if (ONLINE && Auth.session) Auth.loadProfile().then(prefillSeller).catch(() => updateSellAccess());
 }
 
