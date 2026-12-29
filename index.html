@@ -610,13 +610,6 @@ function renderGrid() {
 async function loadItems() {
   state.loading = true;
   renderGrid();
-  if (!navigator.onLine) {
-    state.items = readJSON('km_cache', []);
-    state.loading = false;
-    renderGrid();
-    toast('Mode hors ligne : annonces enregistrées affichées.');
-    return;
-  }
   try {
     state.items = await Store.list();
   } catch (e) {
@@ -1011,7 +1004,7 @@ const Auth = {
 
   async api(path, options = {}) {
     const token = await this.token();
-    const res = await fetch(SupabaseStore.base() + path, Object.assign({}, options, {
+    const res = await fetch(SupabaseStore.base() + path, Object.assign({ cache: 'no-store' }, options, {
       headers: Object.assign({ apikey: CONFIG.SUPABASE_KEY, Authorization: 'Bearer ' + token,
         'Content-Type': 'application/json', Prefer: 'return=representation' }, options.headers || {})
     }));
@@ -1151,6 +1144,7 @@ async function renderProfile() {
     }).join('') : '<div class="card p-4 text-sm text-slate-500 mb-3">Aucune annonce pour le moment.</div>') +
     '<button data-action="fold" class="btn btn-light text-sm py-btn">Fermer</button></div></details>' +
     '<details class="card p-3 mb-3" data-section="invoices"><summary>🧾 Factures & reçus</summary><div id="invoices" class="mt-3"></div></details>' +
+    (Auth.isAdmin ? '' : '<details class="card p-3 mb-3" data-section="invite"><summary>🎁 Inviter des amis (mise en avant à 1 $)</summary><div id="invite" class="mt-3"></div></details>') +
     (Auth.isAdmin ? '' : '<details class="card p-3 mb-3" data-section="payments"><summary>💳 Paiement (mettre en avant)</summary><div id="payments" class="mt-3"></div></details>') +
     '<h3 class="font-bold mt-4 mb-2">Paramètres</h3>' +
     '<button data-action="notify" class="btn btn-light mb-3">🔔 Activer les notifications</button>' +
@@ -1346,7 +1340,20 @@ async function renderAdmin() {
     adminButton('view', 'activity', 'Activité', adminView === 'activity' ? 'btn-main' : 'btn-light') +
     adminButton('view', 'disputes', 'Litiges', adminView === 'disputes' ? 'btn-main' : 'btn-light') +
     adminButton('view', 'payments', 'Paiements', adminView === 'payments' ? 'btn-main' : 'btn-light') +
+    adminButton('view', 'referrals', 'Parrainages', adminView === 'referrals' ? 'btn-main' : 'btn-light') +
   '</div>';
+  if (adminView === 'referrals') {
+    try {
+      const rows = await rpc('admin_parrainages');
+      box.innerHTML = tabs + (rows.length ? rows.map((r) => '<div class="card p-3 mb-3 text-sm" style="overflow-wrap:anywhere">' +
+        '<p class="font-bold">' + esc(r.parrain) + '</p><p>a invité : ' + esc(r.invite) + '</p>' +
+        '<p>' + esc(dateFr(r.inscrit)) + ' · ' + (r.actif ? '✅ Actif' : '⏳ Pas encore actif') + (r.utilise ? ' · Réduction utilisée' : '') + '</p></div>').join('')
+        : '<div class="card p-4 text-sm">Aucun parrainage.</div>');
+    } catch (e) {
+      box.innerHTML = tabs + '<div class="card p-4 text-sm">Exécutez le code « parrainage » dans Supabase.</div>';
+    }
+    return;
+  }
   if (adminView === 'payments') return renderAdminPayments(box, tabs);
   if (adminView === 'disputes') {
     try {
@@ -1653,7 +1660,7 @@ let aiFile = null;
 function openAssistant() {
   $('#modal-body').innerHTML =
     '<div class="ia">' +
-      '<div class="ia-top"><button data-action="close" aria-label="Retour" class="ia-ico">←</button><h2>✨ Assistant KinMarket <small class="text-slate-500">v7</small></h2><button type="button" id="ia-new" aria-label="Nouvelle discussion" class="ia-ico">✏️</button></div>' +
+      '<div class="ia-top"><button data-action="close" aria-label="Retour" class="ia-ico">←</button><h2>✨ Assistant KinMarket <small class="text-slate-500">v9</small></h2><button type="button" id="ia-new" aria-label="Nouvelle discussion" class="ia-ico">✏️</button></div>' +
       '<div id="chat"></div>' +
       '<div class="ia-bas">' +
         '<div id="ia-apercu" class="text-sm text-slate-600"></div>' +
@@ -1815,7 +1822,15 @@ document.addEventListener('submit', async (event) => {
 });
 
 /* Journal de sécurité : ouverture de l'application par un membre connecté */
+function lierParrain() {
+  let ref = '';
+  try { ref = localStorage.getItem('km_ref') || ''; } catch (e) { return; }
+  if (ref && ONLINE && Auth.session) rpc('parrainer', { p_parrain: ref })
+    .then(() => localStorage.removeItem('km_ref')).catch(() => {});
+}
+
 function noterVisite() {
+  lierParrain();
   if (ONLINE && Auth.session) Auth.api('/rest/v1/rpc/noter_visite', { method: 'POST', body: '{}' }).catch(() => {});
 }
 
@@ -1851,6 +1866,7 @@ const rpc = (name, body) => Auth.api('/rest/v1/rpc/' + name, { method: 'POST', b
 const dateFr = (d) => new Date(d).toLocaleString('fr-FR');
 let ordersRole = 'acheteur';
 let myOrders = [];
+const statusDone = {};
 
 function sheet(title, html) {
   $('#modal-body').innerHTML = '<div class="p-4 space-y-3"><div class="flex items-center justify-between"><h2 class="text-lg font-bold">' + esc(title) + '</h2>' +
@@ -1911,6 +1927,11 @@ async function renderOrders() {
   box.innerHTML = '<div class="card p-4">Chargement...</div>';
   try {
     myOrders = await Auth.api('/rest/v1/commandes?select=*&order=created_at.desc&limit=100');
+    /* Si le téléphone rend une ancienne copie, on garde le statut que le serveur vient d'accepter */
+    myOrders.forEach((c) => {
+      const done = statusDone[c.id];
+      if (done && !c.historique.some((h) => h.s === done.s)) { c.statut = done.s; c.historique = c.historique.concat(done); }
+    });
     await loadAddresses();
   } catch (e) {
     box.innerHTML = '<div class="card p-4 text-sm">Commandes indisponibles pour le moment.</div>';
@@ -1964,6 +1985,7 @@ async function setStatus(id, statut) {
   if (questions[statut] && !confirm(questions[statut])) return;
   try {
     await rpc('changer_statut', { p_id: id, p_statut: statut });
+    statusDone[id] = { s: statut, le: new Date().toISOString() };
     toast('Commande mise à jour');
   } catch (e) {
     toast(e.message);
@@ -2370,6 +2392,37 @@ function saveInvoice(id) {
 const MOYENS = { 'M-Pesa': 'mpesa', 'Orange Money': 'orange', 'Airtel Money': 'airtel' };
 const PAY_STATUS = { attente: '⏳ En vérification', valide: '✅ Validé', refuse: '❌ Refusé' };
 let numbers = {};
+let reductions = 0;
+const prixBoost = (jours) => jours * CONFIG.BOOST_PRIX_USD - Math.min(jours, reductions);
+const lienInvitation = () => appUrl() + '?ref=' + Auth.session.user.id;
+const texteInvitation = () => 'Rejoins-moi sur KinMarket pour acheter et vendre en RDC. Ouvre ce lien et crée ton compte : ' + lienInvitation();
+
+async function loadInvite() {
+  const box = $('#invite');
+  if (!box) return;
+  box.innerHTML = '<p class="text-sm">Chargement...</p>';
+  let stats;
+  try {
+    stats = await rpc('mon_parrainage');
+  } catch (e) {
+    box.innerHTML = '<p class="text-sm">Parrainage indisponible pour le moment.</p>';
+    return;
+  }
+  box.innerHTML = '<div class="space-y-2 text-sm">' +
+    '<p>Pour chaque ami qui crée son compte avec votre lien <strong>et</strong> publie une annonce ou passe une commande, vous gagnez une mise en avant de 24 h à <strong>1 $ au lieu de 2 $</strong>.</p>' +
+    '<p class="card p-3 font-bold">Amis inscrits : ' + Number(stats.invites) + '<br>Amis actifs : ' + Number(stats.actifs) + '<br>Réductions disponibles : ' + Number(stats.reductions) + '</p>' +
+    '<p class="text-xs text-slate-500" style="overflow-wrap:anywhere">' + esc(lienInvitation()) + '</p>' +
+    '<a class="btn btn-wa" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(texteInvitation()) + '">Inviter sur WhatsApp</a>' +
+    '<button type="button" id="invite-share" class="btn btn-light">Autre application ou copier le lien</button></div>';
+}
+
+document.addEventListener('click', async (event) => {
+  if (!event.target.closest('#invite-share')) return;
+  try {
+    if (navigator.share) await navigator.share({ text: texteInvitation() });
+    else { await navigator.clipboard.writeText(lienInvitation()); toast('Lien copié'); }
+  } catch (e) { /* partage annulé */ }
+});
 
 async function loadPayments(selected) {
   const box = $('#payments');
@@ -2379,6 +2432,7 @@ async function loadPayments(selected) {
   try {
     numbers = (await Auth.api('/rest/v1/moyens?select=*&id=eq.1'))[0] || {};
     rows = await Auth.api('/rest/v1/paiements?select=*&order=created_at.desc&limit=20&user_id=eq.' + Auth.session.user.id);
+    reductions = await rpc('mon_parrainage').then((r) => Number(r.reductions) || 0).catch(() => 0);
   } catch (e) {
     box.innerHTML = '<p class="text-sm">Paiement indisponible pour le moment.</p>';
     return;
@@ -2389,7 +2443,8 @@ async function loadPayments(selected) {
     : !mine.length ? '<p class="text-sm">Publiez d\'abord une annonce.</p>'
     : '<form id="pay-form" class="space-y-2">' +
       '<select name="article" class="field" required>' + mine.map((a) => '<option value="' + esc(a.id) + '"' + (a.id === selected ? ' selected' : '') + '>' + esc(a.title) + '</option>').join('') + '</select>' +
-      '<select name="jours" class="field">' + [1, 2, 3, 4, 5, 6, 7, 14, 30].map((d) => '<option value="' + d + '">' + (d * 24) + ' h (' + d + ' j) : ' + d * CONFIG.BOOST_PRIX_USD + ' $</option>').join('') + '</select>' +
+      '<select name="jours" class="field">' + [1, 2, 3, 4, 5, 6, 7, 14, 30].map((d) => '<option value="' + d + '">' + (d * 24) + ' h (' + d + ' j) : ' + prixBoost(d) + ' $</option>').join('') + '</select>' +
+      (reductions ? '<p class="text-sm font-bold text-emerald-700">🎁 Réduction parrainage appliquée (' + reductions + ' disponible(s))</p>' : '') +
       '<select name="moyen" class="field">' + methods.map((m) => '<option>' + m + '</option>').join('') + '</select>' +
       '<p id="pay-number" class="card p-3 text-center font-bold"></p>' +
       '<p class="text-xs text-slate-500">1. Envoyez le montant à ce numéro. 2. Copiez ici la référence reçue par SMS. Après vérification, votre annonce passe en tête.</p>' +
@@ -2403,7 +2458,7 @@ function showPayNumber() {
   const form = $('#pay-form');
   if (!form) return;
   const f = form.elements;
-  $('#pay-number').textContent = (Number(f.jours.value) * CONFIG.BOOST_PRIX_USD) + ' $ → ' + f.moyen.value + ' : ' + numbers[MOYENS[f.moyen.value]];
+  $('#pay-number').textContent = prixBoost(Number(f.jours.value)) + ' $ → ' + f.moyen.value + ' : ' + numbers[MOYENS[f.moyen.value]];
 }
 
 async function renderAdminPayments(box, tabs) {
@@ -2448,6 +2503,7 @@ document.addEventListener('toggle', (event) => {
   const panel = event.target;
   if (!panel.open) return;
   if (panel.dataset.section === 'invoices') loadInvoices();
+  if (panel.dataset.section === 'invite') loadInvite();
   if (panel.dataset.section === 'payments' && !$('#pay-form')) loadPayments();
 }, true);
 
@@ -2666,6 +2722,8 @@ function init() {
   });
   loadAds();
   setupPWA();
+  const ref = new URLSearchParams(location.search).get('ref') || '';
+  if (/^[0-9a-f-]{36}$/i.test(ref)) { try { localStorage.setItem('km_ref', ref); } catch (e) { /* stockage fermé */ } }
   if (ONLINE) handleEmailLink().then(noterVisite).then(() => {
     startAlerts();
     const vue = new URLSearchParams(location.search).get('vue');
