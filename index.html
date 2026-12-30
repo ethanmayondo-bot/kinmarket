@@ -107,7 +107,8 @@
     .btn-light { background:#f1f5f9; color:#0f172a; }
     .clamp2 { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
     i[data-lucide], svg.lucide { width:20px; height:20px; flex-shrink:0; }
-  </style>
+  .msg-img{display:block;max-width:100%;max-height:16rem;border-radius:.5rem;margin:.25rem 0}.btn-photo{display:flex;align-items:center;justify-content:center;background:#fff;border:1px solid #e2e8f0;border-radius:.75rem;padding:0 .75rem;font-size:1.25rem}
+</style>
 </head>
 <body class="text-slate-900">
 
@@ -647,6 +648,8 @@ function openDetails(id) {
       '</div>' +
       (ONLINE && it.userId ? '<button data-action="shop" data-id="' + esc(it.userId) + '" class="btn btn-light text-sm">🏪 Voir la boutique</button>' : '') +
       (ONLINE && it.userId ? '<button data-action="chat" data-id="' + esc(it.userId) + '" data-value="' + esc(it.title) + '" class="btn btn-light">✉️ Envoyer un message</button>' : '') +
+      (ONLINE && it.userId && !isMe(it.userId) && !it.sold ? '<button data-action="offer" data-id="' + esc(it.id) + '" class="btn btn-light">💰 Faire une offre</button>' : '') +
+      (ONLINE && it.userId && !isMe(it.userId) ? '<button data-action="follow" data-id="' + esc(it.userId) + '" class="btn btn-light text-sm">' + followLabel(it.userId) + '</button>' : '') +
       '<button data-action="add-cart" data-id="' + esc(it.id) + '" class="btn btn-main"><i data-lucide="shopping-cart"></i> Ajouter au panier</button>' +
       '<button data-action="contact" data-id="' + esc(it.id) + '" class="btn btn-wa"><i data-lucide="message-circle"></i> Discuter directement</button>' +
       '<div class="grid grid-cols-2 gap-2">' +
@@ -662,6 +665,10 @@ function openDetails(id) {
   document.body.style.overflow = 'hidden';
   icons();
   loadReviews();
+  if (ONLINE && Auth.session && it.userId && !isMe(it.userId)) {
+    rpc('voir', { p_article: it.id }).catch(() => {});
+    loadFollows();
+  }
 }
 
 function hideModal() {
@@ -799,6 +806,7 @@ function renderCart() {
           '<div class="flex-1 min-w-0">' +
             '<p class="text-sm font-semibold truncate">' + esc(l.item.title) + '</p>' +
             '<p class="text-sm text-emerald-700 font-bold">' + priceMain(l.item) + '</p>' +
+            (offerFor(l.item) ? '<p class="text-xs font-bold text-emerald-700">💰 Offre acceptée : ' + priceMain({ price: Number(offerFor(l.item).prix), currency: l.item.currency }) + ' (1 article, à la commande)</p>' : '') +
             '<div class="flex items-center gap-3 mt-1">' +
               '<button data-action="qty" data-delta="-1" data-id="' + esc(l.item.id) + '" aria-label="Diminuer" class="w-8 h-8 rounded-lg bg-slate-100 font-bold">−</button>' +
               '<span class="font-semibold">' + l.qty + '</span>' +
@@ -1129,12 +1137,13 @@ async function renderProfile() {
             '<p class="font-semibold truncate">' + esc(it.title) + '</p>' +
             '<p class="text-sm text-emerald-700 font-bold">' + priceMain(it) + '</p>' +
             '<p class="text-xs text-slate-500">' + (!a.visible ? 'En attente de validation' : it.sold ? 'Vendu' : a.pause ? 'En pause' : 'En ligne') + (isBoosted(it) ? ' · ⭐ En avant' : '') + '</p>' +
+            '<p class="text-xs text-slate-500" data-stats="' + esc(it.id) + '"></p>' +
           '</div>' +
         '</div>' +
         '<div class="grid grid-cols-2 gap-2">' +
           '<button data-action="mine-sold" data-id="' + esc(it.id) + '" class="btn btn-light text-sm py-btn">' + (it.sold ? 'Remettre en vente' : 'Marquer vendu') + '</button>' +
           '<button data-action="mine-pause" data-id="' + esc(it.id) + '" class="btn btn-light text-sm py-btn">' + (a.pause ? 'Réactiver' : 'Mettre en pause') + '</button>' +
-          '<button data-action="edit" data-id=""' + esc(it.id) + '" class="btn btn-main text-sm py-btn">Modifier</button>' +
+          '<button data-action="edit" data-id="' + esc(it.id) + '" class="btn btn-main text-sm py-btn">Modifier</button>' +
           '<button data-action="mine-delete" data-id="' + esc(it.id) + '" class="btn btn-light text-sm py-btn !text-red-600">Supprimer</button>' +
         '</div>' +
         (a.visible && !it.sold && !Auth.isAdmin
@@ -1143,6 +1152,7 @@ async function renderProfile() {
       '</div>';
     }).join('') : '<div class="card p-4 text-sm text-slate-500 mb-3">Aucune annonce pour le moment.</div>') +
     '<button data-action="fold" class="btn btn-light text-sm py-btn">Fermer</button></div></details>' +
+    '<details class="card p-3 mb-3" data-section="follows"><summary>❤️ Vendeurs suivis</summary><div id="follows" class="mt-3"></div></details>' +
     '<details class="card p-3 mb-3" data-section="invoices"><summary>🧾 Factures & reçus</summary><div id="invoices" class="mt-3"></div></details>' +
     '<details class="card p-3 mb-3" data-section="invite"><summary>🎁 Inviter des amis (mise en avant à 1 $)</summary><div id="invite" class="mt-3"></div></details>' +
     (Auth.isAdmin ? '' : '<details class="card p-3 mb-3" data-section="payments"><summary>💳 Paiement (mettre en avant)</summary><div id="payments" class="mt-3"></div></details>') +
@@ -1634,6 +1644,10 @@ const REPONSES = [
   [/litige|probleme|reclam|signal/, "Dans Commandes, ouvrez le bon de commande et touchez « Signaler un problème / Litige »."],
   [/annul/, "Dans Commandes : l'acheteur peut annuler tant que la commande est « En attente ». Le vendeur peut annuler avant la livraison."],
   [/adresse/, "Ouvrez Commandes, puis « Enregistrer mon adresse ». Elle est visible seulement par les personnes avec qui vous avez une commande."],
+  [/\boffre|negoci|marchand|rabais|reduire le prix|moins cher/, "Ouvrez l'annonce, touchez « Faire une offre » et écrivez votre prix. Le vendeur touche « Accepter » ou « Refuser » dans Messages. Si c'est accepté, commandez dans les 7 jours : le prix proposé s'applique à un article."],
+  [/(suivre|suis|abonn).*(vendeur|boutique)|(vendeur|boutique)s? suivi/, "Ouvrez une annonce et touchez « Suivre ce vendeur ». Vous recevez un message à chaque nouvelle annonce. La liste est dans Profil, « Vendeurs suivis »."],
+  [/(photo|image).*(message|discussion)|(message|discussion).*(photo|image)/, "Dans Messages, ouvrez la conversation et touchez 📷 à gauche du champ de texte."],
+  [/statistique|combien de vues|\bvues?\b|qui a vu/, "Dans Profil, ouvrez « Mes annonces » : sous chaque annonce vous voyez les vues, les personnes qui ont écrit et les commandes."],
   [/suivi|suivre|statut|recu ma|bien recu|confirm|commandes? recue/, "Onglet Commandes. Le vendeur touche « Confirmer », puis « En préparation », puis « Marquer livrée ». L'acheteur touche « J'ai bien reçu ma commande »."],
   [/message|discut|ecrire (au|a un)|contacter/, "Ouvrez une annonce ou une commande et touchez « Message ». Vos discussions sont dans ✉️ en haut."],
   [/notif|alerte/, "Profil > « Activer les notifications ». Acceptez la demande du téléphone. Utilisez Chrome si le bouton ne marche pas."],
@@ -1671,7 +1685,7 @@ const aiHistory = [];
 function openAssistant() {
   $('#modal-body').innerHTML =
     '<div class="ia">' +
-      '<div class="ia-top"><button data-action="close" aria-label="Retour" class="ia-ico">←</button><h2>Aide KinMarket <small class="text-slate-500">v11</small></h2><button type="button" id="ia-new" aria-label="Nouvelle discussion" class="ia-ico">✏️</button></div>' +
+      '<div class="ia-top"><button data-action="close" aria-label="Retour" class="ia-ico">←</button><h2>Aide KinMarket <small class="text-slate-500">v12</small></h2><button type="button" id="ia-new" aria-label="Nouvelle discussion" class="ia-ico">✏️</button></div>' +
       '<div id="chat"></div>' +
       '<div class="ia-bas"><form id="chat-form">' +
         '<input name="question" class="field" placeholder="Votre question sur l\'application..." maxlength="300" autocomplete="off">' +
@@ -1827,7 +1841,13 @@ async function openCheckout(key) {
   const group = cartGroups().find((g) => g[0] === key);
   if (!group) return;
   const lines = group[1];
-  const sub = linesTotalUSD(lines);
+  await loadOffers();
+  let discount = 0;
+  lines.forEach((l) => {
+    const o = offerFor(l.item);
+    if (o) discount += linesTotalUSD([{ item: l.item, qty: 1 }]) - linesTotalUSD([{ item: Object.assign({}, l.item, { price: Number(o.prix) }), qty: 1 }]);
+  });
+  const sub = linesTotalUSD(lines) - discount;
   let shop = null;
   try {
     shop = await rpc('boutique', { p_vendeur: lines[0].item.userId });
@@ -1836,6 +1856,7 @@ async function openCheckout(key) {
   const p = Auth.profile || {};
   sheet('Récapitulatif de la commande',
     lines.map((l) => '<p class="flex justify-between text-sm"><span>' + esc(l.item.title) + ' × ' + l.qty + '</span><span>' + priceMain({ price: l.item.price * l.qty, currency: l.item.currency }) + '</span></p>').join('') +
+    (discount > 0 ? '<p class="flex justify-between text-sm font-bold text-emerald-700"><span>Offre acceptée</span><span>− ' + fmtUSD(discount) + '</span></p>' : '') +
     '<form id="checkout-form" data-key="' + esc(key) + '" data-sub="' + sub + '" data-fee="' + fee + '" class="space-y-2">' +
       '<select name="mode" class="field"><option value="livraison">Livraison' + (fee ? ' (+ ' + fmtUSD(fee) + ')' : '') + '</option><option value="retrait">Retrait chez le vendeur</option></select>' +
       '<select name="commune" class="field" required><option value="">Votre commune ou ville</option>' + COMMUNES.map((c) => '<option' + (c === p.commune ? ' selected' : '') + '>' + esc(c) + '</option>').join('') + '</select>' +
@@ -2010,6 +2031,7 @@ async function loadMessages() {
     return;
   }
   updateMessageBadge();
+  await loadOffers();
   if (state.tab === 'messages') renderMessages();
 }
 
@@ -2040,8 +2062,14 @@ function renderMessages() {
     '<div class="space-y-2 mb-3">' + thread.map((m) =>
       '<div class="bulle text-sm rounded-xl px-3 py-2 ' + (m.expediteur === me ? 'bg-emerald-700 text-white ml-auto' : 'bg-white') + '">' +
         (m.article_titre ? '<p class="text-[11px] font-bold">' + esc(m.article_titre) + '</p>' : '') +
-        '<p class="whitespace-pre-line">' + esc(m.texte) + '</p><p class="text-[10px]">' + esc(dateFr(m.created_at)) + '</p></div>').join('') + '</div>' +
-    '<form id="message-form" class="flex gap-2"><input name="texte" class="field" placeholder="Votre message..." maxlength="1000" autocomplete="off" required>' +
+        (m.image ? '<a href="' + esc(safeImage(m.image)) + '" target="_blank" rel="noopener"><img src="' + esc(safeImage(m.image)) + '" alt="Photo" class="msg-img"></a>' : '') +
+        '<p class="whitespace-pre-line">' + esc(m.texte) + '</p>' +
+        (m.offre_statut === 'attente' && m.expediteur !== me
+          ? '<div class="grid grid-cols-2 gap-2 mt-2"><button data-action="offer-yes" data-id="' + esc(m.offre_id) + '" class="btn btn-main text-sm py-btn">Accepter</button>' +
+            '<button data-action="offer-no" data-id="' + esc(m.offre_id) + '" class="btn btn-light text-sm py-btn">Refuser</button></div>' : '') +
+        (m.article_id ? '<button data-action="see-article" data-id="' + esc(m.article_id) + '" class="btn btn-light text-sm py-btn mt-2">👁️ Voir l\'annonce</button>' : '') +
+        '<p class="text-[10px]">' + esc(dateFr(m.created_at)) + '</p></div>').join('') + '</div>' +
+    '<form id="message-form" class="flex gap-2"><label class="btn-photo" aria-label="Envoyer une photo">📷<input id="msg-photo" type="file" accept="image/*" class="hidden"></label><input name="texte" class="field" placeholder="Votre message..." maxlength="1000" autocomplete="off" required>' +
     '<button type="submit" class="bg-emerald-700 text-white rounded-xl px-4 font-bold">Envoyer</button></form>';
   $('#message-form [name=texte]').value = draft;
   const unread = thread.filter((m) => !m.lu && m.expediteur !== me);
@@ -2073,6 +2101,114 @@ document.addEventListener('submit', async (event) => {
     await rpc('ecrire', { p_dest: chatWith.id, p_titre: chatWith.titre || '', p_texte: texte });
     chatWith.titre = '';
     input.value = '';
+    await loadMessages();
+  } catch (e) {
+    toast(e.message);
+  }
+});
+
+/* ================= PHOTOS, OFFRES, SUIVIS, STATISTIQUES ================= */
+let offers = [];
+let follows = new Map();
+const isMe = (id) => !!(Auth.session && Auth.session.user.id === id);
+const offerFor = (item) => offers.find((o) => String(o.article_id) === String(item.id) && o.devise === item.currency && Number(o.prix) < item.price);
+const followLabel = (id) => (follows.has(id) ? '💔 Ne plus suivre ce vendeur' : '❤️ Suivre ce vendeur');
+
+async function loadOffers() {
+  if (!ONLINE || !Auth.session) { offers = []; return; }
+  try {
+    offers = await rpc('mes_offres_acceptees');
+    if (state.tab === 'cart') renderCart();
+  } catch (e) { /* fonction pas encore installée */ }
+}
+
+async function loadFollows() {
+  try {
+    follows = new Map((await rpc('mes_suivis')).map((s) => [s.vendeur, s.nom]));
+    document.querySelectorAll('[data-action="follow"]').forEach((b) => { b.textContent = followLabel(b.dataset.id); });
+  } catch (e) { /* fonction pas encore installée */ }
+}
+
+async function renderFollows() {
+  await loadFollows();
+  const box = $('#follows');
+  if (!box) return;
+  box.innerHTML = follows.size ? Array.from(follows).map(([id, nom]) =>
+    '<div class="flex gap-2 mb-2"><button data-action="shop" data-id="' + esc(id) + '" class="btn btn-light text-sm py-btn">🏪 ' + esc(nom) + '</button>' +
+    '<button data-action="follow" data-id="' + esc(id) + '" class="btn btn-light text-sm py-btn">Ne plus suivre</button></div>').join('')
+    : '<p class="text-sm text-slate-500">Ouvrez une annonce et touchez « Suivre ce vendeur » pour être prévenu de ses nouveautés.</p>';
+}
+
+async function toggleFollow(id) {
+  if (needLogin()) return;
+  const follow = !follows.has(id);
+  try {
+    await rpc('suivre', { p_vendeur: id, p_suivre: follow });
+    toast(follow ? 'Vous serez prévenu de ses nouvelles annonces.' : 'Vous ne suivez plus ce vendeur.');
+    await loadFollows();
+    if ($('#follows') && $('#follows').closest('details').open) renderFollows();
+  } catch (e) {
+    toast(e.message);
+  }
+}
+
+async function makeOffer(id) {
+  if (needLogin()) return;
+  const it = state.items.find((a) => String(a.id) === String(id));
+  if (!it) return;
+  const answer = prompt('Prix affiché : ' + it.price + ' ' + it.currency + '.\nVotre prix en ' + it.currency + ' :');
+  if (answer === null) return;
+  const price = Number(answer.replace(/\s/g, '').replace(',', '.'));
+  if (!(price > 0 && price < it.price)) return toast('Proposez un prix inférieur au prix affiché.');
+  try {
+    await rpc('faire_offre', { p_article: it.id, p_prix: price });
+    toast('Offre envoyée au vendeur.');
+    openChat(it.userId, '');
+  } catch (e) {
+    toast(e.message);
+  }
+}
+
+async function answerOffer(id, accept) {
+  if (!confirm(accept ? 'Accepter cette offre ?' : 'Refuser cette offre ?')) return;
+  try {
+    await rpc('repondre_offre', { p_offre: id, p_accepte: accept });
+  } catch (e) {
+    toast(e.message);
+  }
+  await loadMessages();
+}
+
+async function seeArticle(id) {
+  const find = () => state.items.some((a) => String(a.id) === String(id));
+  if (!find()) await loadItems();
+  if (find()) openDetails(id);
+  else toast('Cette annonce n\'est plus disponible.');
+}
+
+async function loadStats() {
+  if (!ONLINE || !Auth.session) return;
+  try {
+    (await rpc('mes_stats')).forEach((r) => {
+      const line = document.querySelector('[data-stats="' + r.article_id + '"]');
+      if (line) line.textContent = '👁️ ' + r.vues + ' vue(s) · ✉️ ' + r.personnes + ' message(s) · 🧾 ' + r.commandes + ' commande(s)';
+    });
+  } catch (e) { /* fonction pas encore installée */ }
+}
+
+document.addEventListener('change', async (event) => {
+  if (event.target.id !== 'msg-photo' || !event.target.files[0] || !chatWith) return;
+  const file = event.target.files[0];
+  const chat = chatWith;
+  const input = $('#message-form [name=texte]');
+  const texte = input.value.trim();
+  try {
+    toast('Envoi de la photo...');
+    const url = await SupabaseStore.upload(await compressImage(file));
+    await rpc('ecrire', { p_dest: chat.id, p_titre: chat.titre || '', p_texte: texte, p_image: url });
+    chat.titre = '';
+    const field = $('#message-form [name=texte]');
+    if (field) field.value = '';
     await loadMessages();
   } catch (e) {
     toast(e.message);
@@ -2431,6 +2567,8 @@ function openBoost(id) {
 document.addEventListener('toggle', (event) => {
   const panel = event.target;
   if (!panel.open) return;
+  if (panel.dataset.section === 'mine') loadStats();
+  if (panel.dataset.section === 'follows') renderFollows();
   if (panel.dataset.section === 'invoices') loadInvoices();
   if (panel.dataset.section === 'invite') loadInvite();
   if (panel.dataset.section === 'payments' && !$('#pay-form')) loadPayments();
@@ -2575,6 +2713,11 @@ document.addEventListener('click', async (event) => {
   else if (action === 'chat-back') { chatWith = null; renderMessages(); }
   else if (action === 'checkout') openCheckout(id);
   else if (action === 'shop') openShop(id);
+  else if (action === 'offer') makeOffer(id);
+  else if (action === 'offer-yes') answerOffer(id, true);
+  else if (action === 'offer-no') answerOffer(id, false);
+  else if (action === 'follow') toggleFollow(id);
+  else if (action === 'see-article') seeArticle(id);
   else if (action === 'order-status') setStatus(id, value);
   else if (action === 'order-dispute') openDispute(id);
   else if (action === 'order-answer') answerDispute(id);

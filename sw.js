@@ -1,4 +1,4 @@
-const CACHE = 'kinmarket-v11';
+const CACHE = 'kinmarket-v12';
 
 self.addEventListener('install', () => self.skipWaiting());
 
