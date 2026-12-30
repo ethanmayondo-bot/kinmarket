@@ -1,11 +1,13 @@
-const CACHE = 'kinmarket-v12';
+const CACHE = 'kinmarket-v13';
+
+const PHOTOS = 'kinmarket-photos';
 
 self.addEventListener('install', () => self.skipWaiting());
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== PHOTOS).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -13,6 +15,19 @@ self.addEventListener('activate', (event) => {
 /* Réseau d'abord, cache si la connexion tombe. Les données Supabase ne sont pas mises en cache ici. */
 self.addEventListener('fetch', (event) => {
   const request = event.request;
+  /* Les photos publiques déjà vues sont gardées sur le téléphone (150 maximum) */
+  if (request.method === 'GET' && request.destination === 'image' && request.url.includes('.supabase.co/storage/v1/object/public/photos/')) {
+    event.respondWith(caches.open(PHOTOS).then((cache) => cache.match(request.url).then((hit) => hit ||
+      fetch(request.url, { mode: 'cors', credentials: 'omit' }).then((response) => {
+        if (response.ok) {
+          cache.put(request.url, response.clone())
+            .then(() => cache.keys())
+            .then((keys) => Promise.all(keys.slice(0, Math.max(0, keys.length - 150)).map((k) => cache.delete(k))));
+        }
+        return response;
+      }).catch(() => fetch(request)))));
+    return;
+  }
   if (request.method !== 'GET' || request.url.includes('.supabase.co/')) return;
   event.respondWith(
     fetch(request)

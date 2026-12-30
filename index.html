@@ -425,7 +425,7 @@ function compressImage(file) {
     const url = URL.createObjectURL(file);
     const img = new Image();
     img.onload = () => {
-      const scale = Math.min(1, 800 / Math.max(img.width, img.height));
+      const scale = Math.min(1, 720 / Math.max(img.width, img.height));
       const canvas = document.createElement('canvas');
       canvas.width = Math.round(img.width * scale);
       canvas.height = Math.round(img.height * scale);
@@ -434,7 +434,7 @@ function compressImage(file) {
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
       URL.revokeObjectURL(url);
-      resolve(canvas.toDataURL('image/jpeg', 0.65));
+      resolve(canvas.toDataURL('image/jpeg', 0.6));
     };
     img.onerror = () => {
       URL.revokeObjectURL(url);
@@ -591,7 +591,9 @@ function renderGrid() {
   $('#grid').innerHTML = list.map((it) =>
     '<article class="card overflow-hidden flex flex-col">' +
       '<div class="relative">' +
-        '<img src="' + esc(safeImage(it.image)) + '" alt="' + esc(it.title) + '" loading="lazy" decoding="async" class="w-full aspect-square object-cover bg-slate-100">' +
+        (ecoMode()
+          ? '<button data-action="details" data-id="' + esc(it.id) + '" class="w-full aspect-square bg-slate-100 text-slate-500 text-xs font-semibold">📷 Toucher pour voir</button>'
+          : '<img src="' + esc(safeImage(it.image)) + '" alt="' + esc(it.title) + '" loading="lazy" decoding="async" class="w-full aspect-square object-cover bg-slate-100">') +
         '<button data-action="favorite" data-id="' + esc(it.id) + '" aria-label="Favori" class="absolute top-1 right-3 w-10 h-10 rounded-full bg-white shadow">' + (isFavorite(it.id) ? '❤️' : '🤍') + '</button>' +
       '</div>' +
       '<div class="p-2 flex flex-col flex-1 gap-1">' +
@@ -647,6 +649,7 @@ function openDetails(id) {
         '<p>Vendeur : <strong>' + esc(it.sellerName) + '</strong><br><a href="tel:+' + esc(it.whatsapp) + '" class="font-bold text-emerald-700">📞 +' + esc(it.whatsapp) + '</a></p>' +
       '</div>' +
       (ONLINE && it.userId ? '<button data-action="shop" data-id="' + esc(it.userId) + '" class="btn btn-light text-sm">🏪 Voir la boutique</button>' : '') +
+      '<button data-action="status-image" data-id="' + esc(it.id) + '" class="btn btn-light">🖼️ Image pour statut WhatsApp</button>' +
       (ONLINE && it.userId ? '<button data-action="chat" data-id="' + esc(it.userId) + '" data-value="' + esc(it.title) + '" class="btn btn-light">✉️ Envoyer un message</button>' : '') +
       (ONLINE && it.userId && !isMe(it.userId) && !it.sold ? '<button data-action="offer" data-id="' + esc(it.id) + '" class="btn btn-light">💰 Faire une offre</button>' : '') +
       (ONLINE && it.userId && !isMe(it.userId) ? '<button data-action="follow" data-id="' + esc(it.userId) + '" class="btn btn-light text-sm">' + followLabel(it.userId) + '</button>' : '') +
@@ -1146,6 +1149,7 @@ async function renderProfile() {
           '<button data-action="edit" data-id="' + esc(it.id) + '" class="btn btn-main text-sm py-btn">Modifier</button>' +
           '<button data-action="mine-delete" data-id="' + esc(it.id) + '" class="btn btn-light text-sm py-btn !text-red-600">Supprimer</button>' +
         '</div>' +
+        (a.visible && !it.sold ? '<button data-action="status-image" data-id="' + esc(it.id) + '" class="btn btn-light text-sm py-btn">🖼️ Image pour statut WhatsApp</button>' : '') +
         (a.visible && !it.sold && !Auth.isAdmin
           ? '<button data-action="boost" data-id="' + esc(it.id) + '" class="btn btn-wa text-sm py-btn">⭐ Mettre en avant</button>'
           : '') +
@@ -1158,6 +1162,7 @@ async function renderProfile() {
     (Auth.isAdmin ? '' : '<details class="card p-3 mb-3" data-section="payments"><summary>💳 Paiement (mettre en avant)</summary><div id="payments" class="mt-3"></div></details>') +
     '<h3 class="font-bold mt-4 mb-2">Paramètres</h3>' +
     '<button data-action="notify" class="btn btn-light mb-3">🔔 Activer les notifications</button>' +
+    '<button data-action="eco" class="btn btn-light mb-3">' + ecoLabel() + '</button>' +
     '<label class="card p-4 block text-sm font-semibold mb-3">Langue<select class="field mt-1 lang-select">' + langOptions() + '</select></label>' +
     '<form id="profile-form" class="card p-4 space-y-3 mb-3">' +
       '<input name="nom" class="field" value="' + esc(p.nom) + '" placeholder="Nom complet" minlength="2" maxlength="50" required>' +
@@ -1186,6 +1191,7 @@ async function accountAction(action, id) {
   if (action === 'profile-reload') return renderProfile();
   if (action === 'logout') {
     stopNotifications();
+    if (window.caches) caches.delete('kinmarket-photos').catch(() => {});
     Auth.token().then((token) => fetch(SupabaseStore.base() + '/auth/v1/logout?scope=local', {
       method: 'POST', headers: { apikey: CONFIG.SUPABASE_KEY, Authorization: 'Bearer ' + token }
     })).catch(() => {}).finally(() => {});
@@ -1351,7 +1357,9 @@ async function renderAdmin() {
     adminButton('view', 'disputes', 'Litiges', adminView === 'disputes' ? 'btn-main' : 'btn-light') +
     adminButton('view', 'payments', 'Paiements', adminView === 'payments' ? 'btn-main' : 'btn-light') +
     adminButton('view', 'referrals', 'Parrainages', adminView === 'referrals' ? 'btn-main' : 'btn-light') +
+    adminButton('view', 'stats', '📊 Tableau', adminView === 'stats' ? 'btn-main' : 'btn-light') +
   '</div>';
+  if (adminView === 'stats') return renderDashboard(box, tabs);
   if (adminView === 'referrals') {
     try {
       const rows = await rpc('admin_parrainages');
@@ -1648,6 +1656,8 @@ const REPONSES = [
   [/(suivre|suis|abonn).*(vendeur|boutique)|(vendeur|boutique)s? suivi/, "Ouvrez une annonce et touchez « Suivre ce vendeur ». Vous recevez un message à chaque nouvelle annonce. La liste est dans Profil, « Vendeurs suivis »."],
   [/(photo|image).*(message|discussion)|(message|discussion).*(photo|image)/, "Dans Messages, ouvrez la conversation et touchez 📷 à gauche du champ de texte."],
   [/statistique|combien de vues|\bvues?\b|qui a vu/, "Dans Profil, ouvrez « Mes annonces » : sous chaque annonce vous voyez les vues, les personnes qui ont écrit et les commandes."],
+  [/(image|affiche|photo).*(statut|whatsapp)|statut whatsapp/, "Ouvrez une annonce et touchez « Image pour statut WhatsApp », puis « Partager » et choisissez « Mon statut ». Le bouton existe aussi dans Profil, « Mes annonces »."],
+  [/econom|donnees|megas?\b|forfait|connexion (lente|faible)/, "Dans Profil, touchez « Activer l'économie de données » : les photos de l'accueil ne se chargent que si vous ouvrez l'annonce."],
   [/suivi|suivre|statut|recu ma|bien recu|confirm|commandes? recue/, "Onglet Commandes. Le vendeur touche « Confirmer », puis « En préparation », puis « Marquer livrée ». L'acheteur touche « J'ai bien reçu ma commande »."],
   [/message|discut|ecrire (au|a un)|contacter/, "Ouvrez une annonce ou une commande et touchez « Message ». Vos discussions sont dans ✉️ en haut."],
   [/notif|alerte/, "Profil > « Activer les notifications ». Acceptez la demande du téléphone. Utilisez Chrome si le bouton ne marche pas."],
@@ -1685,7 +1695,7 @@ const aiHistory = [];
 function openAssistant() {
   $('#modal-body').innerHTML =
     '<div class="ia">' +
-      '<div class="ia-top"><button data-action="close" aria-label="Retour" class="ia-ico">←</button><h2>Aide KinMarket <small class="text-slate-500">v12</small></h2><button type="button" id="ia-new" aria-label="Nouvelle discussion" class="ia-ico">✏️</button></div>' +
+      '<div class="ia-top"><button data-action="close" aria-label="Retour" class="ia-ico">←</button><h2>Aide KinMarket <small class="text-slate-500">v13</small></h2><button type="button" id="ia-new" aria-label="Nouvelle discussion" class="ia-ico">✏️</button></div>' +
       '<div id="chat"></div>' +
       '<div class="ia-bas"><form id="chat-form">' +
         '<input name="question" class="field" placeholder="Votre question sur l\'application..." maxlength="300" autocomplete="off">' +
@@ -2215,6 +2225,135 @@ document.addEventListener('change', async (event) => {
   }
 });
 
+/* ================= ÉCONOMIE DE DONNÉES, STATUT, TABLEAU DE BORD ================= */
+function ecoMode() {
+  try { return localStorage.getItem('km_eco') === '1'; } catch (e) { return false; }
+}
+const ecoLabel = () => (ecoMode() ? '📶 Économie de données : activée ✅' : '📶 Activer l\'économie de données');
+
+function toggleEco(button) {
+  try { localStorage.setItem('km_eco', ecoMode() ? '0' : '1'); } catch (e) { return toast('Impossible sur ce téléphone.'); }
+  button.textContent = ecoLabel();
+  renderGrid();
+  toast(ecoMode() ? 'Les photos de l\'accueil ne se chargent plus toutes seules.' : 'Les photos s\'affichent de nouveau.');
+}
+
+let statusFile = null;
+
+function wrapText(ctx, text, width, max) {
+  const lines = [''];
+  text.split(/\s+/).forEach((word) => {
+    const test = (lines[lines.length - 1] + ' ' + word).trim();
+    if (ctx.measureText(test).width <= width || !lines[lines.length - 1]) lines[lines.length - 1] = test;
+    else lines.push(word);
+  });
+  if (lines.length > max) { lines.length = max; lines[max - 1] += '…'; }
+  return lines;
+}
+
+async function photoForCanvas(src) {
+  try {
+    const blob = await (await fetch(safeImage(src), { cache: 'no-store' })).blob();
+    const url = URL.createObjectURL(blob);
+    const img = new Image();
+    await new Promise((ok, ko) => { img.onload = ok; img.onerror = ko; img.src = url; });
+    URL.revokeObjectURL(url);
+    return img;
+  } catch (e) {
+    return null;
+  }
+}
+
+async function makeStatusImage(id) {
+  const it = state.items.find((a) => String(a.id) === String(id));
+  if (!it) return toast('Annonce pas encore disponible.');
+  toast('Création de l\'image...');
+  const img = await photoForCanvas(it.image);
+  const canvas = document.createElement('canvas');
+  canvas.width = 1080;
+  canvas.height = 1920;
+  const ctx = canvas.getContext('2d');
+  const bg = ctx.createLinearGradient(0, 0, 0, 1920);
+  bg.addColorStop(0, '#065f46');
+  bg.addColorStop(1, '#10b981');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 1080, 1920);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#fff';
+  ctx.font = 'bold 76px sans-serif';
+  ctx.fillText('KinMarket', 540, 150);
+  ctx.fillRect(60, 220, 960, 960);
+  if (img) {
+    const scale = Math.min(920 / img.width, 920 / img.height);
+    ctx.drawImage(img, 540 - img.width * scale / 2, 700 - img.height * scale / 2, img.width * scale, img.height * scale);
+  }
+  ctx.font = 'bold 62px sans-serif';
+  const lines = wrapText(ctx, it.title, 940, 2);
+  lines.forEach((line, i) => ctx.fillText(line, 540, 1290 + i * 76, 960));
+  ctx.fillStyle = '#fbbf24';
+  ctx.font = 'bold 120px sans-serif';
+  ctx.fillText(priceMain(it), 540, 1500, 960);
+  ctx.fillStyle = '#fff';
+  ctx.font = '46px sans-serif';
+  ctx.fillText('📍 ' + it.commune, 540, 1590, 960);
+  if (it.whatsapp) ctx.fillText('📞 +' + it.whatsapp, 540, 1665, 960);
+  ctx.font = 'bold 40px sans-serif';
+  ctx.fillText('Voir plus d\'articles sur KinMarket :', 540, 1780, 960);
+  ctx.font = '36px sans-serif';
+  ctx.fillText((location.host + location.pathname).replace(/index\.html$/, '').replace(/\/$/, ''), 540, 1840, 960);
+  const blob = await new Promise((ok) => canvas.toBlob(ok, 'image/jpeg', 0.85));
+  statusFile = new File([blob], 'kinmarket-statut.jpg', { type: 'image/jpeg' });
+  sheet('Image pour statut',
+    (img ? '' : '<p class="text-sm text-red-600">La photo n\'a pas pu être chargée. Réessayez avec une meilleure connexion.</p>') +
+    '<img src="' + canvas.toDataURL('image/jpeg', 0.6) + '" alt="Aperçu" class="msg-img mx-auto" style="max-height:55vh">' +
+    '<button data-action="status-share" data-id="' + esc(it.id) + '" class="btn btn-wa">📤 Partager sur WhatsApp</button>' +
+    '<button data-action="status-save" class="btn btn-light">⬇️ Enregistrer l\'image</button>' +
+    '<p class="text-xs text-slate-500">Dans WhatsApp, choisissez « Mon statut ».</p>');
+}
+
+function saveStatusImage() {
+  if (!statusFile) return;
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(statusFile);
+  link.download = statusFile.name;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+}
+
+async function shareStatusImage(id) {
+  if (!statusFile) return;
+  if (navigator.canShare && navigator.canShare({ files: [statusFile] })) {
+    try {
+      await navigator.share({ files: [statusFile], text: articleLink(id) });
+    } catch (e) { /* partage annulé */ }
+    return;
+  }
+  saveStatusImage();
+  toast('Image enregistrée : ajoutez-la à votre statut.');
+}
+
+async function renderDashboard(box, tabs) {
+  let d;
+  try {
+    d = await rpc('admin_tableau');
+  } catch (e) {
+    box.innerHTML = tabs + '<div class="card p-4 text-sm">Tableau indisponible. Exécutez le code « tableau » dans Supabase.</div>';
+    return;
+  }
+  const card = (label, value) => '<div class="card p-3 text-center"><p class="text-2xl font-extrabold text-emerald-700">' + esc(value) + '</p><p class="text-xs text-slate-500">' + label + '</p></div>';
+  const top = Math.max(1, ...d.semaines.map((w) => Math.max(w.inscrits, w.annonces, w.commandes)));
+  const bar = (label, n, color) => '<div class="flex items-center gap-2 text-xs"><span style="width:5.5rem">' + label + '</span><span style="flex:1"><span style="display:block;height:.6rem;border-radius:.3rem;background:' + color + ';width:' + (n / top * 100) + '%"></span></span><strong>' + n + '</strong></div>';
+  box.innerHTML = tabs +
+    '<div class="grid grid-cols-2 gap-2 mb-3">' +
+      card('Membres', d.membres) + card('Annonces en ligne', d.en_ligne) + card('Articles vendus', d.vendus) +
+      card('Commandes', d.commandes) + card('Commandes livrées', d.livrees) + card('Ventes livrées', fmtUSD(Number(d.montant))) +
+    '</div>' +
+    d.semaines.map((w, i) => '<div class="card p-3 mb-2 space-y-2"><p class="font-bold text-sm">' + (i === 0 ? '7 derniers jours' : 'Il y a ' + i + ' semaine' + (i > 1 ? 's' : '')) + '</p>' +
+      bar('Inscrits', w.inscrits, '#047857') + bar('Annonces', w.annonces, '#f59e0b') + bar('Commandes', w.commandes, '#2563eb') + '</div>').join('');
+}
+
 /* ================= NOTIFICATIONS ================= */
 const canNotify = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 const keyBytes = (key) => Uint8Array.from(atob((key + '='.repeat((4 - key.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
@@ -2718,6 +2857,10 @@ document.addEventListener('click', async (event) => {
   else if (action === 'offer-no') answerOffer(id, false);
   else if (action === 'follow') toggleFollow(id);
   else if (action === 'see-article') seeArticle(id);
+  else if (action === 'eco') toggleEco(el);
+  else if (action === 'status-image') makeStatusImage(id);
+  else if (action === 'status-share') shareStatusImage(id);
+  else if (action === 'status-save') saveStatusImage();
   else if (action === 'order-status') setStatus(id, value);
   else if (action === 'order-dispute') openDispute(id);
   else if (action === 'order-answer') answerDispute(id);
